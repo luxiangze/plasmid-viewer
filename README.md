@@ -1,36 +1,72 @@
 # Plasmid Viewer
 
-在 Orca 的编辑器标签页里只读查看 DNA 图谱、序列和注释。图谱按文件中记录的拓扑显示为环形或线性，多记录 GenBank 文件可切换记录。
+在 Orca 桌面版的编辑器标签页中只读查看 GenBank 与 SnapGene 质粒图谱、注释与双链序列，提供左序列右图谱的同步浏览体验和碱基级平滑缩放。
 
-| 格式 | 扩展名 |
-| --- | --- |
-| GenBank | `.gb`、`.gbk` |
-| SnapGene | `.dna` |
+![Plasmid Viewer - pUC19 环形质粒图谱与双链序列](images/cover.png)
 
-单击 feature 可选中对应的序列范围。使用 `Cmd+C`（Windows 和 Linux 上为 `Ctrl+C`）复制选中的碱基。右键单击 feature 或序列选区，可在 OVE 的 `Copy` 子菜单里选择 `Copy Reverse Complement` 或 `Copy AA Sequence`。
+## 安装
 
-需要 Orca 桌面版 1.4.248 或更新版本，并开启独立编辑器帧。文件内容由 Orca 提供，最大 64 MiB。图谱和序列在本地渲染。
+- **从 Orca 社区插件目录安装**：[在 Orca 中打开](https://orca.dev/plugins/luxiangze.plasmid-viewer?catalog=community)
+- **通过 Orca CLI 安装**：
 
-SnapGene 的 feature 名称、范围、方向和颜色由 `@teselagen/bio-parsers` 解析。该库会略过部分 feature 限定词，例如 `note` 和 `label`，以及独立的 primer 数据块。
+```sh
+orca plugin install luxiangze/plasmid-viewer@v0.1.0
+```
 
-## 截图
+> 本插件运行于 `sandboxed-ui` 沙箱编辑器帧内且不申请额外主机能力（`capabilities: []`），首次安装或启用时按 Orca 提示确认一次性授权即可。
 
-- 环形 GenBank 图谱，预留 `docs/screenshots/genbank-circular.png`
-- 环形 SnapGene 图谱，预留 `docs/screenshots/snapgene-circular.png`
+## 支持格式
+
+| 格式 | 扩展名 | 读取方式 |
+| --- | --- | --- |
+| GenBank | `.gb`、`.gbk` | 文本解析（支持多记录文件） |
+| SnapGene | `.dna` | 二进制字节解析 |
+
+## 主要特性
+
+- **左右分栏同步视图**：左侧展示双链 DNA 序列与特征条带，右侧渲染环形或线性矢量图谱；采用高对比度浅色界面，并依据文件中的拓扑标记自动切换环形或线性视图。
+- **Geneious 风格图谱渲染**：保留特征原有配色与方向箭头，提供自适应刻度尺、弧内文字、防碰撞外引标签以及鼠标悬停特征详情浮窗。
+- **碱基级平滑缩放与导航**：支持右下角缩放滑块、`碱基` / `全貌` 一键切换、环形视角旋转、横向滚轮与拖拽平移，以及放大后的右上角小地图快速定位。
+- **序列交互与复制查找**：单击图谱特征可同步选中对应序列范围；支持 `Cmd+C`（Windows / Linux 为 `Ctrl+C`）复制碱基，右键菜单支持 `Copy Reverse Complement` 与 `Copy AA Sequence`，工具栏内置序列查找（Find）。
+- **多记录与纯本地运行**：多记录 GenBank 文件可通过顶部下拉框切换记录；全部图谱与序列均在本地离线渲染，无外部网络请求，单文件最大支持 64 MiB。
+
+## 界面截图
+
+### SnapGene 多轨环形图谱
+
+![SnapGene 多轨环形质粒图谱](images/snapgene-circular.png)
+
+### 线性 DNA 拓扑视图
+
+![线性 DNA 拓扑图谱与序列](images/linear-map.png)
+
+### 多记录 GenBank 切换
+
+![多记录 GenBank 下拉切换视图](images/genbank-multi-record.png)
+
+## 运行要求与解析说明
+
+- 需要 **Orca 桌面版 `>=1.4.248`**，并开启独立编辑器帧（`frame: "isolated"`）。
+- SnapGene 的 feature 名称、范围、方向和颜色由 `@teselagen/bio-parsers` 解析。该库会略过部分 feature 限定词（例如 `note` 和 `label`）以及独立的 primer 数据块。
 
 ## 本地开发
 
-在插件根目录运行以下命令。`dist/` 保存编辑器入口和所有本地资源，Orca 从同一目录下的 `orca-plugin.json` 读取入口路径。
+在插件根目录运行以下命令。`dist/` 保存编辑器入口和所有本地资源，Orca 从同一目录下的 `orca-plugin.json` 读取入口路径：
 
 ```sh
 pixi exec --spec nodejs=24.14.1 npm ci
 pixi exec --spec nodejs=24.14.1 npm run build
+orca plugin validate .
 orca plugin check .
 orca plugin dev watch . --check
 ```
 
-开发插件加载后，在 Orca 的文件浏览器打开支持的文件。也可以用 `orca plugin open local.plasmid-viewer --editor ./sample.dna` 打开指定文件。
+开发插件加载后，可在 Orca 文件浏览器中直接打开支持的 `.gb`、`.gbk` 或 `.dna` 文件，也可以通过命令打开示例文件：
+
+```sh
+orca plugin open local.plasmid-viewer --editor ./sample.gb
+```
 
 ## 许可证
 
-插件采用 GNU 通用公共许可证第 3 版（`GPL-3.0-only`）。完整条款见 [LICENSE](LICENSE)。第三方代码和资源的授权声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和 [构建依赖许可清单](dist/dependency-licenses.md)。
+本插件采用 GNU 通用公共许可证第 3 版（`GPL-3.0-only`），完整条款见 [LICENSE](LICENSE)。第三方代码与资源的授权声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和 [构建依赖许可清单](dist/dependency-licenses.md)。

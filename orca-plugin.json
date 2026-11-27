@@ -3,13 +3,42 @@
   "id": "plasmid-viewer",
   "name": "Plasmid Viewer",
   "version": "0.1.0",
-  "description": "View GenBank and SnapGene maps, annotations and sequences in a read-only editor.",
+  "description": "Read-only GenBank (.gb, .gbk) and SnapGene (.dna) plasmid viewer with synchronized sequence view, circular and linear maps, and base-level zoom.",
+  "author": {
+    "name": "luxiangze",
+    "url": "https://github.com/luxiangze"
+  },
+  "repository": "https://github.com/luxiangze/plasmid-viewer",
+  "homepage": "https://github.com/luxiangze/plasmid-viewer#readme",
   "license": "GPL-3.0-only",
+  "icon": "images/icon.png",
+  "cover": {
+    "path": "images/cover.png",
+    "alt": "Plasmid Viewer displaying the circular pUC19 GenBank map alongside its double-stranded DNA sequence"
+  },
+  "screenshots": [
+    {
+      "path": "images/snapgene-circular.png",
+      "alt": "Plasmid Viewer displaying an 8,016 bp multi-track circular SnapGene (.dna) plasmid map and synchronized sequence",
+      "caption": "SnapGene (.dna) multi-track circular map"
+    },
+    {
+      "path": "images/linear-map.png",
+      "alt": "Plasmid Viewer displaying a 1,280 bp linear SnapGene (.dna) map beside its double-stranded sequence",
+      "caption": "Linear DNA topology view"
+    },
+    {
+      "path": "images/genbank-multi-record.png",
+      "alt": "Plasmid Viewer showing a multi-record GenBank file with the record switcher dropdown and curved feature labels",
+      "caption": "Multi-record GenBank switcher"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.248"
   },
   "execution": "sandboxed-ui",
   "pluginApi": 1,
+  "capabilities": [],
   "contributes": {
     "customEditors": [
       {
