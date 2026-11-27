@@ -2,6 +2,8 @@ import { readdir, unlink } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { defineConfig } from 'vite'
 
+const dependencyLicenseFile = 'dependency-licenses.md'
+
 function orcaCompatibleOve() {
   const ove = /[/\\]node_modules[/\\]@teselagen[/\\]ove[/\\]/
   const teselagenBundle = /[/\\]node_modules[/\\]@teselagen[/\\][^/\\]+[/\\]index(?:\.es)?\.js$/
@@ -86,13 +88,29 @@ function orcaCompatibleOve() {
   }
 }
 
+function normalizeLicenseLineEndings() {
+  return {
+    name: 'normalize-license-line-endings',
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const license = bundle[dependencyLicenseFile]
+        if (license?.type === 'asset') {
+          license.source = String(license.source).replaceAll('\r\n', '\n')
+        }
+      },
+    },
+  }
+}
+
 export default defineConfig({
   base: './',
   publicDir: false,
-  plugins: [orcaCompatibleOve()],
+  plugins: [orcaCompatibleOve(), normalizeLicenseLineEndings()],
   resolve: { dedupe: ['react', 'react-dom'] },
   build: {
     target: 'es2022',
+    license: { fileName: dependencyLicenseFile },
     emptyOutDir: false,
     assetsInlineLimit: 0,
     modulePreload: false,

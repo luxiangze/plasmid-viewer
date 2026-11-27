@@ -3,7 +3,8 @@
   "id": "plasmid-viewer",
   "name": "Plasmid Viewer",
   "version": "0.1.0",
-  "description": "View GenBank maps, annotations and sequences in a read-only editor.",
+  "description": "View GenBank and SnapGene maps, annotations and sequences in a read-only editor.",
+  "license": "GPL-3.0-only",
   "engines": {
     "orca": ">=1.4.248"
   },
@@ -20,6 +21,14 @@
         ],
         "entry": "dist/index.html",
         "frame": "isolated"
+      },
+      {
+        "id": "snapgene",
+        "title": "Plasmid Viewer",
+        "extensions": [".dna"],
+        "entry": "dist/index.html",
+        "frame": "isolated",
+        "contentKind": "bytes"
       }
     ]
   }
