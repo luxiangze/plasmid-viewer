@@ -1,0 +1,102 @@
+LOCUS       pUC19                   2686 bp    DNA     circular SYN 01-JAN-2000
+DEFINITION  Cloning vector pUC19, complete sequence.
+ACCESSION   M77789
+VERSION     M77789.2
+KEYWORDS    .
+SOURCE      Cloning vector pUC19
+  ORGANISM  Cloning vector pUC19
+            other sequences; artificial sequences; vectors.
+REFERENCE   1  (bases 1 to 2686)
+  AUTHORS   Yanisch-Perron,C., Vieira,J. and Messing,J.
+  TITLE     Improved M13 phage cloning vectors and host strains: nucleotide
+            sequences of the M13mp18 and pUC19 vectors
+  JOURNAL   Gene 33 (1), 103-119 (1985)
+   PUBMED   2985470
+FEATURES             Location/Qualifiers
+     source          1..2686
+                     /organism="Cloning vector pUC19"
+                     /mol_type="other DNA"
+                     /db_xref="taxon:50829"
+     primer_bind     558..578
+                     /note="M13 rev"
+                     /label=M13-rev
+     promoter        complement(619..637)
+                     /label=T7_promoter
+     misc_feature    complement(619..637)
+                     /note="T7 promoter (complementary strand)"
+     promoter        688..705
+                     /label=lac_promoter
+     protein_bind    713..729
+                     /label=lac_operator
+                     /bound_moiety="lac repressor"
+     misc_feature    755..771
+                     /note="MCS"
+                     /label=MCS
+     primer_bind     complement(772..789)
+                     /note="M13 fwd"
+                     /label=M13-fwd
+     CDS             complement(1046..1906)
+                     /codon_start=1
+                     /transl_table=11
+                     /product="beta-lactamase"
+                     /protein_id="AAA03647.1"
+                     /translation="MSIQHFRVALIPFFAAFCLPVFAHPETLVKVKDAEDQLGARVGY
+                     IELDLNSGKILESFRPEERFPMMSTFKVLLCGAVLSRVDAGQEQLGRRIHYSQNDLVE
+                     YSPVTEKHLTDGMTVRELCSAAITMSDNTAANLLLTTIGGPKELTAFLHNMGDHVTRL
+                     DRWEPELNEAIPNDERDTTMPAAMATTLRKLLTGELLTLASRQQLIDWMEADKVAGPL
+                     LRSALPAGWFIADKSGAGERGSRGIIAALGPDGKPSRIVVIYTTGSQATMDERNRQIA
+                     EIGASLIKHW"
+                     /label=bla
+                     /note="ampicillin resistance"
+     rep_origin      2077..2665
+                     /direction=RIGHT
+                     /label=ori
+                     /note="high-copy-number ColE1/pMB1/pBR322/pUC origin of
+                     replication"
+ORIGIN
+        1 tcgcgcgttt cggtgatgac ggtgaaaacc tctgacacat gcagctcccg gagacggtca
+       61 cagcttgtct gtaagcggat gccgggagca gacaagcccg tcagggcgcg tcagcgggtg
+      121 ttggcgggtg tcggggctgg cttaactatg cggcatcaga gcagattgta ctgagagtgc
+      181 accatatgcg gtgtgaaata ccgcacagat gcgtaaggag aaaataccgc atcaggcgcc
+      241 attcgccatt caggctgcgc aactgttggg aagggcgatc ggtgcgggcc tcttcgctat
+      301 tacgccagct ggcgaaaggg ggatgtgctg caaggcgatt aagttgggta acgccagggt
+      361 tttcccagtc acgacgttgt aaaacgacgg ccagtgaatt cgagctcggt acccggggat
+      421 cctctagagt cgacctgcag gcatgcaagc ttggcactgg ccgtcgtttt acaacgtcgt
+      481 gactgggaaa accctggcgt tacccaactt aatcgccttg cagcacatcc ccctttcgcc
+      541 agctggcgta atagcgaaga ggcccgcacc gatcgccctt cccaacagtt gcgcagcctg
+      601 aatggcgaat ggcgctttgc ctggtttccg gcaccagaag cggtgccgga aagctggctg
+      661 gagtgcgatc ttcctgaggc cgatactgtc gtcgtcccct caaactggca gatgcacggt
+      721 tgacgcgccg tgcgatcttc gtggcgaata aagcgactcg gtggtcgcgg tgctcgggag
+      781 ccgcactaag gtagcccaac cgcaagcgga gctgaccgtc tttcggtcgt tgggtagcag
+      841 tgcccggagc gcatccggat cgcgggagcc tggtaaccga gaggccatgg catggaggcg
+      901 cagccagcag gggaatttgg atccggagcg gcagaagccg ttccgcttcc gcgaggctgt
+      961 tcgtcgaaat gaacggaaat tcccgcagcg gcgcttcccg ccgcgacctt ccccccggag
+     1021 ccgaattcga gcttacattc gcctgcaggt cgacggatcc ccgggaattc catggttaat
+     1081 tccatcacta accgtctcca ggaaatctgc aacgcacgcg cggaaacacc tacccgcagc
+     1141 ttcgggttca ttctgcttac ccggaggttc cagcgatgct tccggatggc gtcgcaggtc
+     1201 tgccaggaac agttggggtc cattcatgcg gtcgaacatt ctccggtccg ccgataacga
+     1261 caccttttcc atccgggacg aagcgcggaa aatcttggca ccggcttccc gcctccgcgc
+     1321 cttcagggcg cctcccgctt catcaccgac tttccgcagg ctcggcggag cggcgcttcc
+     1381 cggaccatcg aacagctccc cgggcttcag gttccgaacg ttctgcgcca tgctgaagtt
+     1441 ctcgcggtcc agggcggaga tccggtccag cggcagttgc tcgaaaccga tcaggctgcg
+     1501 cttcgccagg gcgtccatcg tccgaaacac ctcgaaggag agctgcttga tcggctcgcg
+     1561 ctcgatgaac aggccggggt tggcgaagat catcgcggtc tgcggcacca ggttgaacac
+     1621 ggccttccag acgtacaccc cgtagccggc ggtctccagg ctcaccgtgc cgatggcccg
+     1681 caccacctcc cgggcggtgc ccagccggcg gaagatcagc gcatagccct tccgggtctc
+     1741 caccaggctg aaggtgatgc gctcggagtc gttgtcgaac aggtccgcgg actgcggcag
+     1801 gctgttgccg cgcggcgcca gggcggtgat gccggtcacg gtgaaggcgg cgaagtccag
+     1861 caccaccgcc aggatggtga agaagttcag gcccggcttc atgaacatca gcgcgatgag
+     1921 ctcggccgcg atggcgatca tctcgatcgg gctcgggaag ttcgcggtcg cggcggaagt
+     1981 ggcgcgcgcg atcggaaagc cggaggcctg gaaggcgatc gcgaagcgat cgcgcggttc
+     2041 cgcttcggtg ctgatgctcg gcatggcgaa gccgatctcg tccatggtga agaagccgac
+     2101 gaagccgatg cggatcttcg ggatcgtgaa gctcggcttc aggatcgggt tgcgctgctg
+     2161 gccggagaag ccgatgaagt tctccttgcc gttggtcttc atgatcagcg ccagggaggc
+     2221 ggagttgaag ccctcggcgg cgatctcgat cgcgaactcg atctcgccga tcgccttcat
+     2281 ggcggtctgc gcggtcagct tctccgggat cgcgatcagc tccagctccc agggcttggt
+     2341 gatgtacacg cgcgcgatgc cgccctggat cgcggtgaac aggccggcca gcagcgcctc
+     2401 gaagccggcc ttggcgatcg gcttggtgaa cgcgatcgcc agcagctcca tctgcaccgc
+     2461 ggcggtgatc agcgcggcgg gcttggtgat ggtcttcttg cgcaggccgg cgatcagcgc
+     2521 ggcgatcttc agcgggccct cgatctccag caccttggcg aagttgccga tcagcgcggc
+     2581 ggccttggtg aacgcgaaga gcttgccggc cttggtggtc acggtctcct tcttggtgat
+     2641 cagcggttcc agcgcggcgg tgaagccctg cgcgatctgc ttgaag
+//
