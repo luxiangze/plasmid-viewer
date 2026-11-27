@@ -1,0 +1,25 @@
+{
+  "manifestVersion": 2,
+  "id": "pv-tmp",
+  "name": "Pv Tmp",
+  "version": "0.1.0",
+  "description": "Edits .pv-tmp files.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "sandboxed-ui",
+  "pluginApi": 1,
+  "contributes": {
+    "customEditors": [
+      {
+        "id": "pv-tmp",
+        "title": "Pv Tmp",
+        "extensions": [
+          ".pv-tmp"
+        ],
+        "entry": "editor/main.ts",
+        "frame": "isolated"
+      }
+    ]
+  }
+}
