@@ -1,0 +1,22 @@
+{
+  "name": "plasmid-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@teselagen/bio-parsers": "0.4.37",
+    "@teselagen/ove": "0.8.42",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "vite": "7.3.8"
+  },
+  "overrides": {
+    "lodash": "4.18.1",
+    "jsondiffpatch": "0.7.7"
+  }
+}

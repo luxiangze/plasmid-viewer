@@ -1,9 +1,9 @@
 {
   "manifestVersion": 2,
-  "id": "pv-tmp",
-  "name": "Pv Tmp",
+  "id": "plasmid-viewer",
+  "name": "Plasmid Viewer",
   "version": "0.1.0",
-  "description": "Edits .pv-tmp files.",
+  "description": "View GenBank maps, annotations and sequences in a read-only editor.",
   "engines": {
     "orca": ">=1.4.248"
   },
@@ -12,12 +12,13 @@
   "contributes": {
     "customEditors": [
       {
-        "id": "pv-tmp",
-        "title": "Pv Tmp",
+        "id": "genbank",
+        "title": "Plasmid Viewer",
         "extensions": [
-          ".pv-tmp"
+          ".gb",
+          ".gbk"
         ],
-        "entry": "editor/main.ts",
+        "entry": "dist/index.html",
         "frame": "isolated"
       }
     ]

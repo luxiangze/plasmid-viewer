@@ -1,5 +1,10 @@
 {
   "extends": "./.orca/types/tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@teselagen/ove": ["./node_modules/@teselagen/ove/index.d.ts"]
+    }
+  },
   "include": [
     "editor"
   ]

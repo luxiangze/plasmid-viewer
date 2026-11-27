@@ -1,0 +1,66 @@
+:root {
+  color: var(--orca-foreground, #20252b);
+  background: var(--orca-background, #fff);
+  font: 13px/1.4 var(--orca-font-sans, system-ui), sans-serif;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  margin: 0;
+  color: inherit;
+  background: inherit;
+}
+
+#records,
+#status {
+  padding: 8px 12px;
+  margin: 0;
+  border-bottom: 1px solid var(--orca-border, #d8dee5);
+}
+
+#records label {
+  margin-right: 8px;
+}
+
+#record {
+  max-width: min(70vw, 36rem);
+  font: inherit;
+  color: inherit;
+  background: var(--orca-background, #fff);
+  border: 1px solid var(--orca-border, #d8dee5);
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+
+#viewer {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.viewer-mount {
+  height: 100%;
+}
+
+.viewer-mount .veEditor,
+.viewer-mount .veWhiteBackground,
+.bp3-dark .viewer-mount .veEditor:not(.tg-simple-dna-view) {
+  color: var(--orca-foreground);
+  background: var(--orca-background) !important;
+}
+
+.viewer-mount .veToolbar-outer,
+.viewer-mount .veStatusBar,
+.bp3-dark .viewer-mount .veStatusBar {
+  background: var(--orca-muted);
+}
+
+.viewer-mount .veToolbar-outer {
+  border-bottom: 1px solid var(--orca-border, #d8dee5);
+}
+
+.viewer-mount .dropzone-dragging-message {
+  display: none;
+}

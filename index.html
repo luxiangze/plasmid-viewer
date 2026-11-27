@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Plasmid Viewer</title>
+  </head>
+  <body>
+    <header id="records" hidden>
+      <label for="record">GenBank 记录</label>
+      <select id="record"></select>
+    </header>
+    <p id="status" role="status">正在读取 GenBank 文档…</p>
+    <main id="viewer" aria-label="GenBank 图谱和序列"></main>
+    <script type="module" src="./editor/main.ts"></script>
+  </body>
+</html>
