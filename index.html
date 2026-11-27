@@ -6,12 +6,19 @@
     <title>Plasmid Viewer</title>
   </head>
   <body>
-    <header id="records" hidden>
-      <label for="record">序列记录</label>
-      <select id="record"></select>
+    <header id="viewer-header" hidden>
+      <div class="header-left">
+        <span id="seq-name" class="seq-name"></span>
+        <span id="seq-topology" class="seq-badge"></span>
+        <span id="seq-meta" class="seq-meta"></span>
+        <div id="records" class="records-inline" hidden>
+          <label for="record">记录</label>
+          <select id="record"></select>
+        </div>
+      </div>
     </header>
     <p id="status" role="status">正在读取序列文档…</p>
-    <main id="viewer" aria-label="图谱和序列"></main>
+    <main id="viewer" aria-label="序列和图谱"></main>
     <script type="module" src="./editor/main.ts"></script>
   </body>
 </html>

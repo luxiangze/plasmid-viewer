@@ -1,6 +1,8 @@
 {
   "extends": "./.orca/types/tsconfig.json",
   "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
     "paths": {
       "@teselagen/ove": ["./node_modules/@teselagen/ove/index.d.ts"]
     }

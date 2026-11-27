@@ -3,18 +3,31 @@ import { genbankToJson, snapgeneToJson } from '@teselagen/bio-parsers'
 import { createVectorEditor } from '@teselagen/ove'
 import '@teselagen/ove/ove.css'
 import './style.css'
+import { GeneiousCircularView } from './GeneiousCircularView'
+import { GeneiousLinearView } from './GeneiousLinearView'
+import { formatBpNumber } from './mapGeometry'
+import { normalizeAnnotationList, type FeatureLike } from './palette'
+
+type SequenceDataRecord = {
+  name?: string
+  sequence: string
+  size?: number
+  circular?: boolean
+  features?: FeatureLike[] | Record<string, FeatureLike>
+  primers?: FeatureLike[] | Record<string, FeatureLike>
+}
 
 type ParsedRecord = {
   success: boolean
   messages?: string[]
-  parsedSequence?: {
-    name?: string
-    sequence: string
-    circular?: boolean
-  }
+  parsedSequence?: SequenceDataRecord
 }
 
 const viewer = document.querySelector<HTMLElement>('#viewer')!
+const headerBar = document.querySelector<HTMLElement>('#viewer-header')!
+const seqNameEl = document.querySelector<HTMLElement>('#seq-name')!
+const seqTopologyEl = document.querySelector<HTMLElement>('#seq-topology')!
+const seqMetaEl = document.querySelector<HTMLElement>('#seq-meta')!
 const recordBar = document.querySelector<HTMLElement>('#records')!
 const recordSelect = document.querySelector<HTMLSelectElement>('#record')!
 const status = document.querySelector<HTMLElement>('#status')!
@@ -24,28 +37,53 @@ let records: ParsedRecord[] = []
 let warnings: string[] = []
 let documentRevision = 0
 
+function enforceLightTheme() {
+  document.body.classList.remove('bp3-dark')
+  document.documentElement.classList.remove('dark')
+  document.documentElement.classList.add('light')
+  document.documentElement.style.colorScheme = 'light'
+}
+
 function setStatus(message: string) {
   status.textContent = message
   status.hidden = !message
+}
+
+function updateHeaderMetadata(sequenceData: SequenceDataRecord | undefined) {
+  if (!sequenceData?.sequence) {
+    headerBar.hidden = true
+    return
+  }
+  const len = sequenceData.size || sequenceData.sequence.length
+  const featureCount = normalizeAnnotationList(sequenceData.features).length
+  seqNameEl.textContent = sequenceData.name || '未命名序列'
+  seqTopologyEl.textContent = sequenceData.circular ? '环形' : '线性'
+  seqMetaEl.textContent = `${formatBpNumber(len)} bp · ${featureCount} 个注释`
+  headerBar.hidden = false
 }
 
 function closeEditor() {
   editor?.close()
   editor = undefined
   viewer.replaceChildren()
+  headerBar.hidden = true
 }
 
 function showRecord(index: number) {
   closeEditor()
   const record = records[index]
-  const sequenceData = record?.parsedSequence
-  if (!record?.success || !sequenceData?.sequence) return
+  const rawSequenceData = record?.parsedSequence
+  if (!record?.success || !rawSequenceData?.sequence) return
+
+  enforceLightTheme()
   setStatus(warnings.join('；'))
+  updateHeaderMetadata(rawSequenceData)
 
   const mount = document.createElement('div')
   mount.className = 'viewer-mount'
   viewer.append(mount)
-  const map = sequenceData.circular
+
+  const mapPanel = rawSequenceData.circular
     ? { id: 'circular', name: '环形图谱', active: true }
     : { id: 'rail', name: '线性图谱', active: true }
 
@@ -57,17 +95,34 @@ function showRecord(index: number) {
     showMenuBar: false,
     ToolBarProps: { toolList: ['findTool'] },
     StatusBarProps: { showReadOnly: false },
+    panelMap: {
+      circular: {
+        comp: GeneiousCircularView,
+        panelSpecificProps: ['extraAnnotationProps'],
+      },
+      rail: {
+        comp: GeneiousLinearView,
+        panelSpecificProps: ['extraAnnotationProps'],
+      },
+    },
     minHeight: 140,
   }
+
   editor = createVectorEditor(mount, editorOptions)
   editor.updateEditor({
-    sequenceData,
+    sequenceData: rawSequenceData,
     sequenceDataHistory: {},
     selectionLayer: { start: -1, end: -1 },
     caretPosition: -1,
     readOnly: true,
-    panelsShown: [[map], [{ id: 'sequence', name: '序列', active: true }]],
-    annotationVisibility: { features: true, sequence: true, cutsites: false, orfs: false, translations: false },
+    panelsShown: [[{ id: 'sequence', name: '序列', active: true }], [mapPanel]],
+    annotationVisibility: {
+      features: true,
+      sequence: true,
+      cutsites: false,
+      orfs: false,
+      translations: false,
+    },
   })
 }
 
@@ -76,6 +131,7 @@ async function renderDocument(content: EditorContent) {
   const format = content.kind === 'bytes' ? 'SnapGene' : 'GenBank'
   closeEditor()
   records = []
+  warnings = []
   recordBar.hidden = true
   setStatus(`正在读取 ${format} 文档…`)
 
@@ -130,12 +186,9 @@ async function readSnapGene(bytes: ArrayBuffer): Promise<ParsedRecord[]> {
   return parsed ?? []
 }
 
-function applyTheme(colorScheme: 'light' | 'dark') {
-  document.body.classList.toggle('bp3-dark', colorScheme === 'dark')
-  document.documentElement.style.colorScheme = colorScheme
-}
-
 async function start() {
+  enforceLightTheme()
+
   const host = window.orca
   if (!host?.document) {
     setStatus('请在 Orca 桌面版的编辑器标签页中打开。')
@@ -145,8 +198,8 @@ async function start() {
     decode: (content) => content,
     encode: () => { throw new Error('The plasmid viewer is read-only') },
   })
-  const theme = host.on('theme', ({ colorScheme }) => applyTheme(colorScheme))
-  applyTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light')
+  const theme = host.on('theme', () => enforceLightTheme())
+  enforceLightTheme()
   recordSelect.addEventListener('change', () => showRecord(Number(recordSelect.value)))
   const replacement = doc.onReplace((content) => { void renderDocument(content) })
   void renderDocument(doc.value)
