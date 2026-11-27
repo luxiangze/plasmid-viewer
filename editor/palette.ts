@@ -1,3 +1,5 @@
+import { getMessages } from './i18n'
+
 export interface FeatureVisualStyle {
   fill: string
   stroke: string
@@ -126,8 +128,9 @@ export function normalizeAnnotationList<T extends FeatureLike>(
 }
 
 export function formatFeatureDirection(feature: FeatureLike): string {
-  if (feature.arrowheadType === 'NONE') return '无方向'
-  if (feature.forward === true || feature.strand === 1) return "正向 5'→3'"
-  if (feature.forward === false || feature.strand === -1) return "反向 3'←5'"
-  return '无方向'
+  const m = getMessages()
+  if (feature.arrowheadType === 'NONE') return m.directionNone
+  if (feature.forward === true || feature.strand === 1) return m.directionForward
+  if (feature.forward === false || feature.strand === -1) return m.directionReverse
+  return m.directionNone
 }

@@ -5,6 +5,7 @@ import '@teselagen/ove/ove.css'
 import './style.css'
 import { GeneiousCircularView } from './GeneiousCircularView'
 import { GeneiousLinearView } from './GeneiousLinearView'
+import { getMessages, setUiLocale } from './i18n'
 import { formatBpNumber } from './mapGeometry'
 import { normalizeAnnotationList, type FeatureLike } from './palette'
 
@@ -29,6 +30,7 @@ const seqNameEl = document.querySelector<HTMLElement>('#seq-name')!
 const seqTopologyEl = document.querySelector<HTMLElement>('#seq-topology')!
 const seqMetaEl = document.querySelector<HTMLElement>('#seq-meta')!
 const recordBar = document.querySelector<HTMLElement>('#records')!
+const recordLabelEl = document.querySelector<HTMLLabelElement>('#record-label')!
 const recordSelect = document.querySelector<HTMLSelectElement>('#record')!
 const status = document.querySelector<HTMLElement>('#status')!
 
@@ -36,6 +38,15 @@ let editor: ReturnType<typeof createVectorEditor> | undefined
 let records: ParsedRecord[] = []
 let warnings: string[] = []
 let documentRevision = 0
+
+function applyStaticTranslations() {
+  const m = getMessages()
+  recordLabelEl.textContent = m.recordLabel
+  viewer.setAttribute('aria-label', m.viewerAriaLabel)
+  if (!documentRevision && !status.hidden) {
+    status.textContent = m.loadingSequenceDocument
+  }
+}
 
 function enforceLightTheme() {
   document.body.classList.remove('bp3-dark')
@@ -54,11 +65,12 @@ function updateHeaderMetadata(sequenceData: SequenceDataRecord | undefined) {
     headerBar.hidden = true
     return
   }
+  const m = getMessages()
   const len = sequenceData.size || sequenceData.sequence.length
   const featureCount = normalizeAnnotationList(sequenceData.features).length
-  seqNameEl.textContent = sequenceData.name || '未命名序列'
-  seqTopologyEl.textContent = sequenceData.circular ? '环形' : '线性'
-  seqMetaEl.textContent = `${formatBpNumber(len)} bp · ${featureCount} 个注释`
+  seqNameEl.textContent = sequenceData.name || m.untitledSequence
+  seqTopologyEl.textContent = sequenceData.circular ? m.topologyCircular : m.topologyLinear
+  seqMetaEl.textContent = m.headerMeta(formatBpNumber(len), featureCount)
   headerBar.hidden = false
 }
 
@@ -75,8 +87,9 @@ function showRecord(index: number) {
   const rawSequenceData = record?.parsedSequence
   if (!record?.success || !rawSequenceData?.sequence) return
 
+  const m = getMessages()
   enforceLightTheme()
-  setStatus(warnings.join('；'))
+  setStatus(warnings.join(m.warningSeparator))
   updateHeaderMetadata(rawSequenceData)
 
   const mount = document.createElement('div')
@@ -84,8 +97,8 @@ function showRecord(index: number) {
   viewer.append(mount)
 
   const mapPanel = rawSequenceData.circular
-    ? { id: 'circular', name: '环形图谱', active: true }
-    : { id: 'rail', name: '线性图谱', active: true }
+    ? { id: 'circular', name: m.tabCircularMap, active: true }
+    : { id: 'rail', name: m.tabLinearMap, active: true }
 
   const editorOptions = {
     editorName: 'PlasmidViewer',
@@ -115,7 +128,7 @@ function showRecord(index: number) {
     selectionLayer: { start: -1, end: -1 },
     caretPosition: -1,
     readOnly: true,
-    panelsShown: [[{ id: 'sequence', name: '序列', active: true }], [mapPanel]],
+    panelsShown: [[{ id: 'sequence', name: m.tabSequence, active: true }], [mapPanel]],
     annotationVisibility: {
       features: true,
       sequence: true,
@@ -129,11 +142,12 @@ function showRecord(index: number) {
 async function renderDocument(content: EditorContent) {
   const revision = ++documentRevision
   const format = content.kind === 'bytes' ? 'SnapGene' : 'GenBank'
+  const m = getMessages()
   closeEditor()
   records = []
   warnings = []
   recordBar.hidden = true
-  setStatus(`正在读取 ${format} 文档…`)
+  setStatus(m.readingFormat(format))
 
   try {
     // The browser parser expects a Blob or File and Orca hands us an ArrayBuffer.
@@ -145,11 +159,11 @@ async function renderDocument(content: EditorContent) {
     records = parsed.filter((record) => record.success && record.parsedSequence?.sequence)
     warnings = [...new Set(parsed.flatMap((record) => record.messages ?? []))]
     if (!records.length) {
-      setStatus(warnings.join('；') || `文档中没有可显示的 ${format} 序列。`)
+      setStatus(warnings.join(m.warningSeparator) || m.noSequenceInFormat(format))
       return
     }
     recordSelect.replaceChildren(...records.map((record, index) => new Option(
-      `${index + 1}. ${record.parsedSequence?.name || '未命名记录'}`,
+      `${index + 1}. ${record.parsedSequence?.name || m.untitledRecord}`,
       String(index),
     )))
     recordBar.hidden = records.length < 2
@@ -158,27 +172,28 @@ async function renderDocument(content: EditorContent) {
     if (revision !== documentRevision) return
     closeEditor()
     recordBar.hidden = true
-    setStatus(`无法显示这份 ${format} 文档。`)
+    setStatus(m.cannotDisplayFormat(format))
   }
 }
 
 async function readSnapGene(bytes: ArrayBuffer): Promise<ParsedRecord[]> {
+  const m = getMessages()
   const view = new DataView(bytes)
   if (view.byteLength < 19
     || view.getUint8(0) !== 9
     || view.getUint32(1) !== 14
     || new TextDecoder().decode(new Uint8Array(bytes, 5, 8)) !== 'SnapGene') {
-    return [{ success: false, messages: ['文件缺少有效的 SnapGene 文件头。'] }]
+    return [{ success: false, messages: [m.snapgeneInvalidHeader] }]
   }
 
   // A truncated packet can otherwise be accepted as a shorter sequence by the parser.
   for (let offset = 19; offset < view.byteLength;) {
     if (offset + 5 > view.byteLength) {
-      return [{ success: false, messages: ['SnapGene 文件的数据块不完整。'] }]
+      return [{ success: false, messages: [m.snapgeneTruncatedPacket] }]
     }
     offset += 5 + view.getUint32(offset + 1)
     if (offset > view.byteLength) {
-      return [{ success: false, messages: ['SnapGene 文件的数据块不完整。'] }]
+      return [{ success: false, messages: [m.snapgeneTruncatedPacket] }]
     }
   }
 
@@ -188,16 +203,20 @@ async function readSnapGene(bytes: ArrayBuffer): Promise<ParsedRecord[]> {
 
 async function start() {
   enforceLightTheme()
+  setUiLocale(window.orca?.locale)
+  applyStaticTranslations()
 
   const host = window.orca
   if (!host?.document) {
-    setStatus('请在 Orca 桌面版的编辑器标签页中打开。')
+    setStatus(getMessages().openInOrcaDesktop)
     return
   }
   const doc = await host.document.session<EditorContent>({
     decode: (content) => content,
     encode: () => { throw new Error('The plasmid viewer is read-only') },
   })
+  setUiLocale(host.locale)
+  applyStaticTranslations()
   const theme = host.on('theme', () => enforceLightTheme())
   enforceLightTheme()
   recordSelect.addEventListener('change', () => showRecord(Number(recordSelect.value)))
@@ -212,4 +231,4 @@ async function start() {
   }, { once: true })
 }
 
-void start().catch(() => setStatus('无法从 Orca 读取文档。'))
+void start().catch(() => setStatus(getMessages().cannotReadFromOrca))

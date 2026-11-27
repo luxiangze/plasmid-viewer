@@ -29,6 +29,7 @@ import {
   normalizeAnnotationList,
   type FeatureLike,
 } from './palette'
+import { getMessages } from './i18n'
 
 export interface GeneiousMapProps {
   sequenceData?: {
@@ -65,7 +66,7 @@ export interface GeneiousMapProps {
 }
 
 function wrapPlasmidTitle(name: string): string[] {
-  const clean = name.trim() || '未命名质粒'
+  const clean = name.trim() || getMessages().untitledPlasmid
   if (clean.length <= 20) return [clean]
   const splitChars = [' ', '_', '-']
   const mid = Math.floor(clean.length / 2)
@@ -111,6 +112,7 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
     editorClicked,
   } = props
 
+  const m = getMessages()
   const containerRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
   const minimapRef = useRef<SVGSVGElement>(null)
@@ -144,7 +146,7 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
 
   const seqStr = sequenceData.sequence || ''
   const seqLen = sequenceData.size || seqStr.length || 0
-  const seqName = sequenceData.name || '未命名质粒'
+  const seqName = sequenceData.name || m.untitledPlasmid
   const rotationRad = (rotationDeg * Math.PI) / 180
 
   const maxZoom = useMemo(
@@ -1185,13 +1187,17 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
       {/* Selection readout pill */}
       {hasSelection && !hoveredItem && (
         <div className="gp-selection-badge">
-          {`已选 ${formatBpNumber(selectionLayer.start + 1)}..${formatBpNumber(selectionLayer.end + 1)} · ${formatBpNumber(selectionSpan)} bp`}
+          {m.selectedRange(
+            formatBpNumber(selectionLayer.start + 1),
+            formatBpNumber(selectionLayer.end + 1),
+            formatBpNumber(selectionSpan),
+          )}
         </div>
       )}
 
       {/* Top-right circular minimap when zoomed */}
       {zoom > 1.3 && seqLen > 0 && (
-        <div className="gp-minimap" title="点击小地图快速跳转位置">
+        <div className="gp-minimap" title={m.minimapTitle}>
           <svg
             ref={minimapRef}
             width={52}
@@ -1224,10 +1230,10 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
       )}
 
       {/* Bottom-right zoom, base-level toggle, and rotation control capsule */}
-      <div className="gp-map-controls" aria-label="图谱缩放与旋转">
+      <div className="gp-map-controls" aria-label={m.circularControlsAria}>
         <button
           type="button"
-          title="缩小"
+          title={m.zoomOut}
           onClick={() => applyZoom(zoom / 1.35)}
         >
           −
@@ -1238,7 +1244,7 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
           max={100}
           step={1}
           value={sliderValue}
-          aria-label="图谱缩放比例"
+          aria-label={m.zoomSliderAria}
           className="gp-zoom-slider"
           onChange={(e) => {
             const v = Number(e.target.value)
@@ -1247,7 +1253,7 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
         />
         <button
           type="button"
-          title="放大"
+          title={m.zoomIn}
           onClick={() => applyZoom(zoom * 1.35)}
         >
           +
@@ -1259,22 +1265,22 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
         <button
           type="button"
           className={`gp-base-btn ${showBases ? 'is-active' : ''}`}
-          title={showBases ? '返回环形全貌' : '放大到碱基序列视角'}
+          title={showBases ? m.toggleOverviewCircularTitle : m.toggleBaseLevelTitle}
           onClick={() => applyZoom(showBases ? 1 : baseZoom)}
         >
-          {showBases ? '全貌' : '碱基'}
+          {showBases ? m.btnOverview : m.btnBases}
         </button>
         <span className="gp-ctrl-sep" />
         <button
           type="button"
-          title={isZoomed ? '向左滚动序列' : '逆时针旋转 30°'}
+          title={isZoomed ? m.scrollLeftTitle : m.rotateCcwTitle}
           onClick={() => stepRotate(1)}
         >
           ↺
         </button>
         <button
           type="button"
-          title={isZoomed ? '向右滚动序列' : '顺时针旋转 30°'}
+          title={isZoomed ? m.scrollRightTitle : m.rotateCwTitle}
           onClick={() => stepRotate(-1)}
         >
           ↻
@@ -1285,13 +1291,13 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
             <button
               type="button"
               className="gp-reset-btn"
-              title="重置视图"
+              title={m.resetViewTitle}
               onClick={() => {
                 setZoom(1)
                 setRotationDeg(0)
               }}
             >
-              重置
+              {m.btnReset}
             </button>
           </>
         )}

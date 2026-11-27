@@ -618,6 +618,7 @@ body {
   height: 24px;
   padding: 0 5px;
   border-radius: 5px;
+  white-space: nowrap;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -648,6 +649,7 @@ body {
 
 .gp-reset-btn {
   font-size: 11px !important;
+  padding: 0 7px !important;
   color: var(--accent) !important;
 }
 

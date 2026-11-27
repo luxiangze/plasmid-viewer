@@ -18,6 +18,7 @@ import {
   normalizeAnnotationList,
   type FeatureLike,
 } from './palette'
+import { getMessages } from './i18n'
 import type { GeneiousMapProps } from './GeneiousCircularView'
 
 const MARGIN_X = 48
@@ -38,6 +39,7 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
     editorClicked,
   } = props
 
+  const m = getMessages()
   const containerRef = useRef<HTMLDivElement>(null)
   const svgRef = useRef<SVGSVGElement>(null)
 
@@ -70,7 +72,7 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
 
   const seqStr = sequenceData.sequence || ''
   const seqLen = sequenceData.size || seqStr.length || 0
-  const seqName = sequenceData.name || '未命名线性序列'
+  const seqName = sequenceData.name || m.untitledLinearSequence
 
   const svgWidth = Math.max(420, Math.round(viewport.w))
   const railWidth = svgWidth - MARGIN_X * 2
@@ -345,7 +347,7 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
     <div ref={containerRef} className={`gp-map-root gp-linear-root ${isZoomed ? 'is-pannable' : ''}`}>
       <div className="gp-linear-caption">
         <span className="gp-linear-title">{seqName}</span>
-        <span className="gp-linear-bp">{`${formatBpNumber(seqLen)} bp · 线性`}</span>
+        <span className="gp-linear-bp">{m.linearBpSummary(formatBpNumber(seqLen))}</span>
       </div>
 
       <svg
@@ -677,8 +679,8 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
       )}
 
       {/* Bottom-right zoom controls */}
-      <div className="gp-map-controls" aria-label="图谱缩放控制">
-        <button type="button" title="缩小" onClick={() => applyZoom(zoom / 1.35)}>
+      <div className="gp-map-controls" aria-label={m.linearControlsAria}>
+        <button type="button" title={m.zoomOut} onClick={() => applyZoom(zoom / 1.35)}>
           −
         </button>
         <input
@@ -687,14 +689,14 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
           max={100}
           step={1}
           value={sliderValue}
-          aria-label="图谱缩放比例"
+          aria-label={m.zoomSliderAria}
           className="gp-zoom-slider"
           onChange={(e) => {
             const v = Number(e.target.value)
             applyZoom(v <= 0 ? 1 : Math.pow(maxZoom, v / 100))
           }}
         />
-        <button type="button" title="放大" onClick={() => applyZoom(zoom * 1.35)}>
+        <button type="button" title={m.zoomIn} onClick={() => applyZoom(zoom * 1.35)}>
           +
         </button>
         <span className="gp-zoom-readout">
@@ -708,10 +710,10 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
         <button
           type="button"
           className={`gp-base-btn ${showBases ? 'is-active' : ''}`}
-          title={showBases ? '返回线性全貌' : '放大到碱基序列视角'}
+          title={showBases ? m.toggleOverviewLinearTitle : m.toggleBaseLevelTitle}
           onClick={() => applyZoom(showBases ? 1 : baseZoom)}
         >
-          {showBases ? '全貌' : '碱基'}
+          {showBases ? m.btnOverview : m.btnBases}
         </button>
         {isZoomed && (
           <>
@@ -719,10 +721,10 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
             <button
               type="button"
               className="gp-reset-btn"
-              title="重置视图"
+              title={m.resetViewTitle}
               onClick={() => applyZoom(1)}
             >
-              重置
+              {m.btnReset}
             </button>
           </>
         )}

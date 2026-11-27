@@ -1,57 +1,59 @@
 # Plasmid Viewer
 
-在 Orca 桌面版的编辑器标签页中只读查看 GenBank 与 SnapGene 质粒图谱、注释与双链序列，提供左序列右图谱的同步浏览体验和碱基级平滑缩放。
+English | [简体中文](README.zh-CN.md)
 
-![Plasmid Viewer - pUC19 环形质粒图谱与双链序列](images/cover.png)
+Read-only GenBank and SnapGene plasmid viewer for Orca Desktop editor tabs, featuring a synchronized sequence-and-map split layout with base-level zoom.
 
-## 安装
+![Plasmid Viewer showing the circular pUC19 map and double-stranded sequence](images/cover.png)
 
-- **从 Orca 社区插件目录安装**：[在 Orca 中打开](https://orca.dev/plugins/luxiangze.plasmid-viewer?catalog=community)
-- **通过 Orca CLI 安装**：
+## Installation
+
+- **Install from the Orca Community Directory**: [Open in Orca](https://orca.dev/plugins/luxiangze.plasmid-viewer?catalog=community)
+- **Install via Orca CLI**:
 
 ```sh
 orca plugin install luxiangze/plasmid-viewer@v0.1.0
 ```
 
-> 本插件运行于 `sandboxed-ui` 沙箱编辑器帧内且不申请额外主机能力（`capabilities: []`），首次安装或启用时按 Orca 提示确认一次性授权即可。
+> This plugin runs inside a `sandboxed-ui` isolated editor frame and requests no extra host capabilities (`capabilities: []`). Confirm the one-time approval prompt in Orca when installing or enabling it.
 
-## 支持格式
+## Supported Formats
 
-| 格式 | 扩展名 | 读取方式 |
+| Format | Extensions | Content Mode |
 | --- | --- | --- |
-| GenBank | `.gb`、`.gbk` | 文本解析（支持多记录文件） |
-| SnapGene | `.dna` | 二进制字节解析 |
+| GenBank | `.gb`, `.gbk` | Text parsing (multi-record supported) |
+| SnapGene | `.dna` | Binary bytes parsing |
 
-## 主要特性
+## Features
 
-- **左右分栏同步视图**：左侧展示双链 DNA 序列与特征条带，右侧渲染环形或线性矢量图谱；采用高对比度浅色界面，并依据文件中的拓扑标记自动切换环形或线性视图。
-- **Geneious 风格图谱渲染**：保留特征原有配色与方向箭头，提供自适应刻度尺、弧内文字、防碰撞外引标签以及鼠标悬停特征详情浮窗。
-- **碱基级平滑缩放与导航**：支持右下角缩放滑块、`碱基` / `全貌` 一键切换、环形视角旋转、横向滚轮与拖拽平移，以及放大后的右上角小地图快速定位。
-- **序列交互与复制查找**：单击图谱特征可同步选中对应序列范围；支持 `Cmd+C`（Windows / Linux 为 `Ctrl+C`）复制碱基，右键菜单支持 `Copy Reverse Complement` 与 `Copy AA Sequence`，工具栏内置序列查找（Find）。
-- **多记录与纯本地运行**：多记录 GenBank 文件可通过顶部下拉框切换记录；全部图谱与序列均在本地离线渲染，无外部网络请求，单文件最大支持 64 MiB。
+- **Side-by-side split view**: Displays the double-stranded DNA sequence and feature tracks on the left and a circular or linear vector map on the right in a clean high-contrast light interface, automatically switching map topology from the file record.
+- **Geneious-inspired vector rendering**: Preserves original feature colors and strand arrowheads, adaptive tick marks, curved internal labels, collision-free external callouts, and an interactive hover feature inspector.
+- **Smooth base-level zoom & navigation**: Zoom smoothly down to base-pair resolution via the zoom slider or `Bases` / `Full` toggle, rotate or pan via trackpad/drag, and jump across regions using the zoomed minimap.
+- **Sequence interaction & search**: Click any feature to select its corresponding sequence span, copy bases with `Cmd+C` (`Ctrl+C` on Windows/Linux), right-click for `Copy Reverse Complement` or `Copy AA Sequence`, and search with the toolbar Find tool.
+- **Multi-record & bilingual local rendering**: Switch between records in multi-record GenBank files from the header dropdown. Automatically adapts UI text between English and Simplified Chinese using Orca's `orca.locale`, and renders 100% offline with zero network requests (up to 64 MiB per file).
 
-## 界面截图
+## Screenshots
 
-### SnapGene 多轨环形图谱
+### SnapGene Multi-Track Circular Map
 
-![SnapGene 多轨环形质粒图谱](images/snapgene-circular.png)
+![SnapGene multi-track circular plasmid map](images/snapgene-circular.png)
 
-### 线性 DNA 拓扑视图
+### Linear DNA Topology View
 
-![线性 DNA 拓扑图谱与序列](images/linear-map.png)
+![Linear DNA topology map and sequence](images/linear-map.png)
 
-### 多记录 GenBank 切换
+### Multi-Record GenBank Switcher
 
-![多记录 GenBank 下拉切换视图](images/genbank-multi-record.png)
+![Multi-record GenBank switcher view](images/genbank-multi-record.png)
 
-## 运行要求与解析说明
+## Requirements & Parser Notes
 
-- 需要 **Orca 桌面版 `>=1.4.248`**，并开启独立编辑器帧（`frame: "isolated"`）。
-- SnapGene 的 feature 名称、范围、方向和颜色由 `@teselagen/bio-parsers` 解析。该库会略过部分 feature 限定词（例如 `note` 和 `label`）以及独立的 primer 数据块。
+- Requires **Orca Desktop `>=1.4.248`** with isolated editor frames enabled (`frame: "isolated"`).
+- SnapGene feature names, ranges, strands, and colors are parsed by `@teselagen/bio-parsers`, which omits certain feature qualifiers (such as `note` and `label`) as well as standalone primer blocks.
 
-## 本地开发
+## Local Development
 
-在插件根目录运行以下命令。`dist/` 保存编辑器入口和所有本地资源，Orca 从同一目录下的 `orca-plugin.json` 读取入口路径：
+Run the following commands from the plugin root. `dist/` holds the editor entry and bundled local assets referenced by `orca-plugin.json`:
 
 ```sh
 pixi exec --spec nodejs=24.14.1 npm ci
@@ -61,12 +63,12 @@ orca plugin check .
 orca plugin dev watch . --check
 ```
 
-开发插件加载后，可在 Orca 文件浏览器中直接打开支持的 `.gb`、`.gbk` 或 `.dna` 文件，也可以通过命令打开示例文件：
+Once the development plugin is loaded, open any `.gb`, `.gbk`, or `.dna` file from Orca's file explorer, or open the sample file directly:
 
 ```sh
 orca plugin open local.plasmid-viewer --editor ./sample.gb
 ```
 
-## 许可证
+## License
 
-本插件采用 GNU 通用公共许可证第 3 版（`GPL-3.0-only`），完整条款见 [LICENSE](LICENSE)。第三方代码与资源的授权声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 和 [构建依赖许可清单](dist/dependency-licenses.md)。
+Licensed under the GNU General Public License v3.0 (`GPL-3.0-only`). See [LICENSE](LICENSE) for full terms, and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [dist/dependency-licenses.md](dist/dependency-licenses.md) for third-party attributions.
