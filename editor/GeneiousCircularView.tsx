@@ -31,6 +31,15 @@ import {
 } from './palette'
 import { getMessages } from './i18n'
 
+export interface CutsiteLike {
+  id: string
+  name: string
+  start: number
+  end: number
+  topSnipPosition?: number | null
+  restrictionEnzyme?: { name?: string; site?: string; color?: string }
+}
+
 export interface GeneiousMapProps {
   sequenceData?: {
     name?: string
@@ -43,6 +52,15 @@ export interface GeneiousMapProps {
   selectionLayer?: { start: number; end: number }
   caretPosition?: number
   searchLayers?: Array<{ start: number; end: number; id?: string }>
+  filteredCutsites?: { cutsitesArray?: CutsiteLike[] }
+  annotationVisibility?: {
+    features?: boolean
+    cutsites?: boolean
+    orfs?: boolean
+    translations?: boolean
+    primers?: boolean
+  }
+  selectionLayerUpdate?: (layer: { start: number; end: number }) => void
   width?: number
   height?: number
   featureClicked?: (payload: { event: React.MouseEvent; annotation: FeatureLike }) => void
@@ -105,8 +123,13 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
     selectionLayer = { start: -1, end: -1 },
     caretPosition = -1,
     searchLayers = [],
+    filteredCutsites,
+    annotationVisibility,
+    selectionLayerUpdate,
     featureClicked,
     featureRightClicked,
+    primerClicked,
+    primerRightClicked,
     backgroundRightClicked,
     selectionLayerRightClicked,
     editorClicked,
@@ -121,6 +144,7 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
   const [zoom, setZoom] = useState(1)
   const [rotationDeg, setRotationDeg] = useState(0)
   const [hoveredItem, setHoveredItem] = useState<NormalizedAnnotation<FeatureLike> | null>(null)
+  const [hoveredCutsite, setHoveredCutsite] = useState<CutsiteLike | null>(null)
 
   const dragStateRef = useRef<{
     active: boolean
@@ -223,9 +247,31 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
     return () => el.removeEventListener('wheel', onWheel)
   }, [applyZoom])
 
-  const features = useMemo(
-    () => normalizeAnnotationList(sequenceData.features),
-    [sequenceData.features],
+  const showPrimers = annotationVisibility?.primers !== false
+  const showCutsites = Boolean(annotationVisibility?.cutsites)
+
+  const { features, primerSet } = useMemo(() => {
+    const base = normalizeAnnotationList(sequenceData.features)
+    const pSet = new Set<FeatureLike>()
+    if (!showPrimers) return { features: base, primerSet: pSet }
+    const primers = normalizeAnnotationList(sequenceData.primers).map((p) => {
+      const wrapped: FeatureLike = {
+        ...p,
+        type: p.type || 'primer',
+        color: p.color || '#6366F1',
+      }
+      pSet.add(wrapped)
+      return wrapped
+    })
+    return {
+      features: primers.length ? [...base, ...primers] : base,
+      primerSet: pSet,
+    }
+  }, [sequenceData.features, sequenceData.primers, showPrimers])
+
+  const allCutsites = useMemo(
+    () => (showCutsites ? (filteredCutsites?.cutsitesArray ?? []) : []),
+    [showCutsites, filteredCutsites?.cutsitesArray],
   )
 
   const packed = useMemo(
@@ -408,16 +454,66 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
     return getVisibleCircularBases(seqStr, seqLen, rotationRad, visibleHalfAngle)
   }, [showBases, showBaseRibbon, seqStr, seqLen, rotationRad, visibleHalfAngle])
 
+  const overviewCutsites = useMemo(() => {
+    if (isZoomed || !showCutsites || !allCutsites.length || seqLen <= 0) return []
+    const positioned = allCutsites
+      .map((cut) => {
+        const bp = cut.topSnipPosition ?? cut.start
+        const angle = normalizeAngle(bpToAngle(bp, seqLen, rotationRad))
+        return { cut, bp, angle }
+      })
+      .sort((a, b) => a.angle - b.angle)
+
+    const minSepRad = 0.13
+    const labeled: Array<{ cut: CutsiteLike; bp: number; angle: number; showLabel: boolean }> = []
+    let lastLabelAngle = -Infinity
+    let labelCount = 0
+    for (const entry of positioned) {
+      const wrapOk =
+        labelCount === 0 ||
+        (entry.angle - lastLabelAngle >= minSepRad &&
+          Math.PI * 2 - entry.angle + positioned[0].angle >= minSepRad * 0.8)
+      const showLabel = wrapOk && labelCount < 28
+      if (showLabel) {
+        lastLabelAngle = entry.angle
+        labelCount++
+      }
+      labeled.push({ ...entry, showLabel })
+    }
+    return labeled.slice(0, 64)
+  }, [isZoomed, showCutsites, allCutsites, seqLen, rotationRad])
+
+  const zoomedCutsites = useMemo(() => {
+    if (!isZoomed || !showCutsites || !allCutsites.length || seqLen <= 0) return []
+    const positioned = allCutsites
+      .map((cut) => {
+        const bp = cut.topSnipPosition ?? cut.start
+        const angle = signedAngle(bpToAngle(bp, seqLen, rotationRad))
+        return { cut, bp, angle }
+      })
+      .filter((entry) => Math.abs(entry.angle) <= visibleHalfAngle)
+      .sort((a, b) => a.angle - b.angle)
+
+    const minSepRad = 28 / Math.max(zoomedRadius, 1)
+    let lastLabelAngle = -Infinity
+    return positioned.map((entry) => {
+      const showLabel = entry.angle - lastLabelAngle >= minSepRad
+      if (showLabel) lastLabelAngle = entry.angle
+      return { ...entry, showLabel }
+    })
+  }, [isZoomed, showCutsites, allCutsites, seqLen, rotationRad, visibleHalfAngle, zoomedRadius])
+
   const viewBoxStr = useMemo(() => {
     if (!isZoomed && overviewLayout) {
+      const pad = overviewCutsites.length > 0 ? 18 : 0
       const { minX, minY, width, height } = overviewLayout.viewBox
-      return `${minX} ${minY} ${width} ${height}`
+      return `${minX - pad} ${minY - pad} ${width + pad * 2} ${height + pad * 2}`
     }
     const calloutExtra = zoomedLayout?.calloutTopExtra ?? 0
     const apexOffset = Math.min(Math.max(viewport.h * 0.28, 125 + calloutExtra), 220 + calloutExtra * 0.6)
     const minY = -zoomedRadius - apexOffset
     return `${(-viewport.w * 0.5).toFixed(1)} ${minY.toFixed(1)} ${viewport.w.toFixed(1)} ${viewport.h.toFixed(1)}`
-  }, [isZoomed, overviewLayout, zoomedLayout, viewport.w, viewport.h, zoomedRadius])
+  }, [isZoomed, overviewLayout, overviewCutsites.length, zoomedLayout, viewport.w, viewport.h, zoomedRadius])
 
   const titleLines = useMemo(() => wrapPlasmidTitle(seqName), [seqName])
 
@@ -731,6 +827,7 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
             <g className="gp-features">
               {packed.map((item) => {
                 const style = getFeatureVisualStyle(item.feature)
+                const isPrimer = primerSet.has(item.feature)
                 const rOuter = R_LANE0_OUTER - item.lane * (LANE_HEIGHT + LANE_GAP)
                 const rInner = Math.max(rOuter - LANE_HEIGHT, 24)
                 const hovered = hoveredItem?.id === item.id
@@ -753,12 +850,16 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
                     onMouseLeave={() => setHoveredItem((curr) => (curr?.id === item.id ? null : curr))}
                     onClick={(e) => {
                       e.stopPropagation()
-                      featureClicked?.({ event: e, annotation: item.feature })
+                      const handler = isPrimer ? (primerClicked ?? featureClicked) : featureClicked
+                      handler?.({ event: e, annotation: item.feature })
                     }}
                     onContextMenu={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
-                      featureRightClicked?.({ event: e, annotation: item.feature })
+                      const handler = isPrimer
+                        ? (primerRightClicked ?? featureRightClicked)
+                        : featureRightClicked
+                      handler?.({ event: e, annotation: item.feature })
                     }}
                   >
                     <path
@@ -766,6 +867,7 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
                       fill={style.fill}
                       stroke={selected ? '#2563EB' : hovered ? '#111827' : style.stroke}
                       strokeWidth={selected ? 1.85 : hovered ? 1.45 : 0.95}
+                      strokeDasharray={isPrimer && !selected ? '3 1.5' : undefined}
                       strokeLinejoin="round"
                     />
                     {hasInternal && (
@@ -785,9 +887,60 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
               })}
             </g>
 
+            {overviewCutsites.length > 0 && (
+              <g className="gp-cutsites">
+                {overviewCutsites.map((entry) => {
+                  const p1 = polarToXY(R_BACKBONE, entry.angle)
+                  const p2 = polarToXY(R_BACKBONE + 8, entry.angle)
+                  const pt = polarToXY(R_BACKBONE + 30, entry.angle)
+                  const deg = (entry.angle * 180) / Math.PI
+                  const flipBottom = entry.angle > Math.PI * 0.52 && entry.angle < Math.PI * 1.48
+                  const textRot = flipBottom ? deg - 180 : deg
+                  const active = hoveredCutsite?.id === entry.cut.id
+                  return (
+                    <g
+                      key={`cut-${entry.cut.id}`}
+                      data-annotation="true"
+                      className={`gp-cutsite-group ${active ? 'is-hovered' : ''}`}
+                      onMouseEnter={() => setHoveredCutsite(entry.cut)}
+                      onMouseLeave={() =>
+                        setHoveredCutsite((curr) => (curr?.id === entry.cut.id ? null : curr))
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        selectionLayerUpdate?.({ start: entry.cut.start, end: entry.cut.end })
+                      }}
+                    >
+                      <line
+                        x1={p1.x}
+                        y1={p1.y}
+                        x2={p2.x}
+                        y2={p2.y}
+                        stroke={active ? '#0D9488' : '#0F766E'}
+                        strokeWidth={active ? 1.6 : 1.05}
+                      />
+                      {entry.showLabel && (
+                        <text
+                          x={pt.x}
+                          y={pt.y}
+                          transform={`rotate(${textRot.toFixed(2)}, ${pt.x.toFixed(2)}, ${pt.y.toFixed(2)})`}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          className="gp-cutsite-label"
+                        >
+                          {entry.cut.name}
+                        </text>
+                      )}
+                    </g>
+                  )
+                })}
+              </g>
+            )}
+
             <g className="gp-callouts">
               {overviewLayout.callouts.map((c) => {
                 const style = getFeatureVisualStyle(c.item.feature)
+                const isPrimer = primerSet.has(c.item.feature)
                 const hovered = hoveredItem?.id === c.item.id
                 const selected = isSelectedItem(c.item)
                 return (
@@ -799,12 +952,16 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
                     onMouseLeave={() => setHoveredItem((curr) => (curr?.id === c.item.id ? null : curr))}
                     onClick={(e) => {
                       e.stopPropagation()
-                      featureClicked?.({ event: e, annotation: c.item.feature })
+                      const handler = isPrimer ? (primerClicked ?? featureClicked) : featureClicked
+                      handler?.({ event: e, annotation: c.item.feature })
                     }}
                     onContextMenu={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
-                      featureRightClicked?.({ event: e, annotation: c.item.feature })
+                      const handler = isPrimer
+                        ? (primerRightClicked ?? featureRightClicked)
+                        : featureRightClicked
+                      handler?.({ event: e, annotation: c.item.feature })
                     }}
                   >
                     <text
@@ -1026,11 +1183,63 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
               </g>
             )}
 
+            {zoomedCutsites.length > 0 && (
+              <g className="gp-cutsites">
+                {zoomedCutsites.map((entry) => {
+                  const p1 = polarToXY(zoomedRadius, entry.angle)
+                  const p2 = polarToXY(zoomedRadius + 10, entry.angle)
+                  const pt = polarToXY(zoomedRadius + 31, entry.angle)
+                  const deg = (entry.angle * 180) / Math.PI
+                  const norm = normalizeAngle(entry.angle)
+                  const flip = norm > Math.PI * 0.52 && norm < Math.PI * 1.48
+                  const rot = flip ? deg - 180 : deg
+                  const active = hoveredCutsite?.id === entry.cut.id
+                  return (
+                    <g
+                      key={`zcut-${entry.cut.id}`}
+                      data-annotation="true"
+                      className={`gp-cutsite-group ${active ? 'is-hovered' : ''}`}
+                      onMouseEnter={() => setHoveredCutsite(entry.cut)}
+                      onMouseLeave={() =>
+                        setHoveredCutsite((curr) => (curr?.id === entry.cut.id ? null : curr))
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        selectionLayerUpdate?.({ start: entry.cut.start, end: entry.cut.end })
+                      }}
+                    >
+                      <line
+                        x1={p1.x}
+                        y1={p1.y}
+                        x2={p2.x}
+                        y2={p2.y}
+                        stroke={active ? '#0D9488' : '#0F766E'}
+                        strokeWidth={active ? 1.7 : 1.15}
+                      />
+                      {entry.showLabel && (
+                        <text
+                          x={pt.x}
+                          y={pt.y}
+                          transform={`rotate(${rot.toFixed(2)}, ${pt.x.toFixed(2)}, ${pt.y.toFixed(2)})`}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          className="gp-cutsite-label"
+                        >
+                          {entry.cut.name}
+                        </text>
+                      )}
+                    </g>
+                  )
+                })}
+              </g>
+            )}
+
             {/* Clipped feature arrows */}
             <g className="gp-features">
               {zoomedLayout.visibleSegments.map((seg) => {
                 const { item } = seg
                 const style = getFeatureVisualStyle(item.feature)
+                const isPrimer = primerSet.has(item.feature)
                 const hovered = hoveredItem?.id === item.id
                 const selected = isSelectedItem(item)
                 const pathD = buildCircularArrowPath({
@@ -1051,12 +1260,16 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
                     onMouseLeave={() => setHoveredItem((curr) => (curr?.id === item.id ? null : curr))}
                     onClick={(e) => {
                       e.stopPropagation()
-                      featureClicked?.({ event: e, annotation: item.feature })
+                      const handler = isPrimer ? (primerClicked ?? featureClicked) : featureClicked
+                      handler?.({ event: e, annotation: item.feature })
                     }}
                     onContextMenu={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
-                      featureRightClicked?.({ event: e, annotation: item.feature })
+                      const handler = isPrimer
+                        ? (primerRightClicked ?? featureRightClicked)
+                        : featureRightClicked
+                      handler?.({ event: e, annotation: item.feature })
                     }}
                   >
                     <path
@@ -1064,6 +1277,7 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
                       fill={style.fill}
                       stroke={selected ? '#2563EB' : hovered ? '#111827' : style.stroke}
                       strokeWidth={selected ? 1.85 : hovered ? 1.45 : 0.95}
+                      strokeDasharray={isPrimer && !selected ? '3 1.5' : undefined}
                       strokeLinejoin="round"
                     />
                     {seg.internalArc && (
@@ -1087,6 +1301,7 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
             <g className="gp-callouts">
               {zoomedLayout.zoomedCallouts.map((c) => {
                 const style = getFeatureVisualStyle(c.item.feature)
+                const isPrimer = primerSet.has(c.item.feature)
                 const hovered = hoveredItem?.id === c.item.id
                 const selected = isSelectedItem(c.item)
                 return (
@@ -1098,12 +1313,16 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
                     onMouseLeave={() => setHoveredItem((curr) => (curr?.id === c.item.id ? null : curr))}
                     onClick={(e) => {
                       e.stopPropagation()
-                      featureClicked?.({ event: e, annotation: c.item.feature })
+                      const handler = isPrimer ? (primerClicked ?? featureClicked) : featureClicked
+                      handler?.({ event: e, annotation: c.item.feature })
                     }}
                     onContextMenu={(e) => {
                       e.preventDefault()
                       e.stopPropagation()
-                      featureRightClicked?.({ event: e, annotation: c.item.feature })
+                      const handler = isPrimer
+                        ? (primerRightClicked ?? featureRightClicked)
+                        : featureRightClicked
+                      handler?.({ event: e, annotation: c.item.feature })
                     }}
                   >
                     <text
@@ -1184,8 +1403,32 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
         </div>
       )}
 
+      {!hoveredItem && hoveredCutsite && (
+        <div className="gp-map-tooltip" role="status" aria-live="polite">
+          <span
+            className="gp-tooltip-swatch"
+            style={{ backgroundColor: '#CCFBF1', borderColor: '#0F766E' }}
+          />
+          <div className="gp-tooltip-body">
+            <div className="gp-tooltip-head">
+              <strong className="gp-tooltip-name">{hoveredCutsite.name}</strong>
+              <span className="gp-tooltip-type">{m.cutsiteTypeLabel}</span>
+            </div>
+            <div className="gp-tooltip-meta">
+              {hoveredCutsite.restrictionEnzyme?.site && (
+                <span>{hoveredCutsite.restrictionEnzyme.site.toUpperCase()}</span>
+              )}
+              <span>{`${formatBpNumber(hoveredCutsite.start + 1)}..${formatBpNumber(hoveredCutsite.end + 1)}`}</span>
+              {hoveredCutsite.topSnipPosition != null && (
+                <span>{`cut @ ${formatBpNumber(hoveredCutsite.topSnipPosition + 1)} bp`}</span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Selection readout pill */}
-      {hasSelection && !hoveredItem && (
+      {hasSelection && !hoveredItem && !hoveredCutsite && (
         <div className="gp-selection-badge">
           {m.selectedRange(
             formatBpNumber(selectionLayer.start + 1),

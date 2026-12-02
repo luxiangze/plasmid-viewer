@@ -19,10 +19,11 @@ import {
   type FeatureLike,
 } from './palette'
 import { getMessages } from './i18n'
-import type { GeneiousMapProps } from './GeneiousCircularView'
+import type { CutsiteLike, GeneiousMapProps } from './GeneiousCircularView'
 
 const MARGIN_X = 48
-const RAIL_Y = 54
+const BASE_RAIL_Y = 54
+const CUTSITE_RAIL_Y = 74
 const LANE_HEIGHT = 18
 const LANE_GAP = 6
 
@@ -32,8 +33,13 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
     selectionLayer = { start: -1, end: -1 },
     caretPosition = -1,
     searchLayers = [],
+    filteredCutsites,
+    annotationVisibility,
+    selectionLayerUpdate,
     featureClicked,
     featureRightClicked,
+    primerClicked,
+    primerRightClicked,
     backgroundRightClicked,
     selectionLayerRightClicked,
     editorClicked,
@@ -47,6 +53,7 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
   const [zoom, setZoom] = useState(1)
   const [centerBp, setCenterBp] = useState(0)
   const [hoveredItem, setHoveredItem] = useState<LinearAnnotationItem<FeatureLike> | null>(null)
+  const [hoveredCutsite, setHoveredCutsite] = useState<CutsiteLike | null>(null)
 
   const dragStateRef = useRef<{
     active: boolean
@@ -179,12 +186,50 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
   const showBases = pxPerBp >= 7.5 && Boolean(seqStr)
   const showBaseRibbon = !showBases && pxPerBp >= 2.8 && Boolean(seqStr)
 
-  const lane0Y = showBases ? RAIL_Y + 42 : showBaseRibbon ? RAIL_Y + 24 : RAIL_Y + 14
+  const showPrimers = annotationVisibility?.primers !== false
+  const showCutsites = Boolean(annotationVisibility?.cutsites)
 
-  const features = useMemo(
-    () => normalizeAnnotationList(sequenceData.features),
-    [sequenceData.features],
-  )
+  const { features, primerSet } = useMemo(() => {
+    const base = normalizeAnnotationList(sequenceData.features)
+    const pSet = new Set<FeatureLike>()
+    if (!showPrimers) return { features: base, primerSet: pSet }
+    const primers = normalizeAnnotationList(sequenceData.primers).map((p) => {
+      const wrapped: FeatureLike = {
+        ...p,
+        type: p.type || 'primer',
+        color: p.color || '#6366F1',
+      }
+      pSet.add(wrapped)
+      return wrapped
+    })
+    return {
+      features: primers.length ? [...base, ...primers] : base,
+      primerSet: pSet,
+    }
+  }, [sequenceData.features, sequenceData.primers, showPrimers])
+
+  const visibleCutsites = useMemo(() => {
+    if (!showCutsites || !filteredCutsites?.cutsitesArray?.length || seqLen <= 0) return []
+    const inRange = filteredCutsites.cutsitesArray
+      .map((cut) => {
+        const bp = cut.topSnipPosition ?? cut.start
+        return { cut, bp }
+      })
+      .filter((entry) => entry.bp >= startBp && entry.bp <= endBp)
+      .sort((a, b) => a.bp - b.bp)
+
+    const minGapPx = 48
+    let lastLabelX = -Infinity
+    return inRange.map((entry) => {
+      const x = MARGIN_X + ((entry.bp - startBp) / Math.max(endBp - startBp, 1)) * railWidth
+      const showLabel = x - lastLabelX >= minGapPx
+      if (showLabel) lastLabelX = x
+      return { ...entry, x, showLabel }
+    })
+  }, [showCutsites, filteredCutsites?.cutsitesArray, seqLen, startBp, endBp, railWidth])
+
+  const railY = visibleCutsites.length > 0 ? CUTSITE_RAIL_Y : BASE_RAIL_Y
+  const lane0Y = showBases ? railY + 42 : showBaseRibbon ? railY + 24 : railY + 14
 
   const packed = useMemo(() => packLinearLanes(features, seqLen), [features, seqLen])
   const visibleFeatures = useMemo(
@@ -371,9 +416,9 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
             return (
               <rect
                 x={sx1}
-                y={RAIL_Y - 10}
+                y={railY - 10}
                 width={Math.max(sx2 - sx1, 3)}
-                height={featuresBottomY - RAIL_Y + 14}
+                height={featuresBottomY - railY + 14}
                 fill="rgba(37, 99, 235, 0.12)"
                 stroke="#2563EB"
                 strokeWidth={1}
@@ -392,7 +437,7 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
             <rect
               key={`lsearch-${match.id ?? idx}`}
               x={mx1}
-              y={RAIL_Y - 4}
+              y={railY - 4}
               width={Math.max(mx2 - mx1, 3)}
               height={8}
               fill="rgba(245, 158, 11, 0.55)"
@@ -406,9 +451,9 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
         {/* Backbone rail */}
         <line
           x1={MARGIN_X}
-          y1={RAIL_Y}
+          y1={railY}
           x2={MARGIN_X + railWidth}
-          y2={RAIL_Y}
+          y2={railY}
           stroke="#111827"
           strokeWidth={2.4}
           strokeLinecap="round"
@@ -423,16 +468,16 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
               <g key={`ltick-${tick.bp}`}>
                 <line
                   x1={x}
-                  y1={RAIL_Y}
+                  y1={railY}
                   x2={x}
-                  y2={RAIL_Y - tickH}
+                  y2={railY - tickH}
                   stroke={tick.isOrigin ? '#111827' : tick.isMajor ? '#475569' : '#94A3B8'}
                   strokeWidth={tick.isOrigin ? 1.3 : tick.isMajor ? 0.9 : 0.75}
                 />
                 {tick.isMajor && (
                   <text
                     x={x}
-                    y={RAIL_Y - 12}
+                    y={railY - 12}
                     textAnchor="middle"
                     className={tick.isOrigin ? 'gp-tick-label is-origin' : 'gp-tick-label'}
                   >
@@ -444,6 +489,51 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
           })}
         </g>
 
+        {/* Restriction cut sites above ticks */}
+        {visibleCutsites.length > 0 && (
+          <g className="gp-cutsites">
+            {visibleCutsites.map((entry) => {
+              const active = hoveredCutsite?.id === entry.cut.id
+              return (
+                <g
+                  key={`lcut-${entry.cut.id}`}
+                  data-annotation="true"
+                  className={`gp-cutsite-group ${active ? 'is-hovered' : ''}`}
+                  onMouseEnter={() => setHoveredCutsite(entry.cut)}
+                  onMouseLeave={() =>
+                    setHoveredCutsite((curr) => (curr?.id === entry.cut.id ? null : curr))
+                  }
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    selectionLayerUpdate?.({ start: entry.cut.start, end: entry.cut.end })
+                  }}
+                >
+                  <line
+                    x1={entry.x}
+                    y1={railY}
+                    x2={entry.x}
+                    y2={railY - (entry.showLabel ? 21 : 9)}
+                    stroke={active ? '#0D9488' : '#0F766E'}
+                    strokeWidth={active ? 1.5 : 0.95}
+                    strokeOpacity={entry.showLabel || active ? 0.95 : 0.55}
+                  />
+                  {entry.showLabel && (
+                    <text
+                      x={entry.x}
+                      y={railY - 29}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      className="gp-cutsite-label"
+                    >
+                      {entry.cut.name}
+                    </text>
+                  )}
+                </g>
+              )
+            })}
+          </g>
+        )}
+
         {/* Intermediate zoom ribbon */}
         {showBaseRibbon && (
           <g pointerEvents="none">
@@ -453,9 +543,9 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
                 <line
                   key={`lbr-${bpIdx}`}
                   x1={x}
-                  y1={RAIL_Y + 4}
+                  y1={railY + 4}
                   x2={x}
-                  y2={RAIL_Y + 15}
+                  y2={railY + 15}
                   stroke={getDnaBaseColor(seqStr[bpIdx] || '')}
                   strokeWidth={Math.max(1.2, Math.min(pxPerBp * 0.75, 4))}
                 />
@@ -467,10 +557,10 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
         {/* Base-pair double strand */}
         {showBases && (
           <g pointerEvents="none">
-            <text x={MARGIN_X - 10} y={RAIL_Y + 14} textAnchor="end" fontSize={9.5} className="gp-strand-tag">
+            <text x={MARGIN_X - 10} y={railY + 14} textAnchor="end" fontSize={9.5} className="gp-strand-tag">
               5&apos;
             </text>
-            <text x={MARGIN_X - 10} y={RAIL_Y + 28} textAnchor="end" fontSize={9.5} className="gp-strand-tag">
+            <text x={MARGIN_X - 10} y={railY + 28} textAnchor="end" fontSize={9.5} className="gp-strand-tag">
               3&apos;
             </text>
             {visibleBaseIndices.map((bpIdx) => {
@@ -481,7 +571,7 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
                 <g key={`lbase-${bpIdx}`}>
                   <text
                     x={x}
-                    y={RAIL_Y + 14}
+                    y={railY + 14}
                     fontSize={fontSize}
                     textAnchor="middle"
                     dominantBaseline="central"
@@ -491,7 +581,7 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
                   </text>
                   <text
                     x={x}
-                    y={RAIL_Y + 28}
+                    y={railY + 28}
                     fontSize={fontSize}
                     textAnchor="middle"
                     dominantBaseline="central"
@@ -515,7 +605,7 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
             return (
               <line
                 x1={cx}
-                y1={RAIL_Y - 9}
+                y1={railY - 9}
                 x2={cx}
                 y2={featuresBottomY + 4}
                 stroke="#2563EB"
@@ -529,6 +619,7 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
         <g>
           {visibleFeatures.map((item) => {
             const style = getFeatureVisualStyle(item.feature)
+            const isPrimer = primerSet.has(item.feature)
             const clipStart = item.start < startBp
             const clipEnd = item.end + 1 > endBp
             const x1 = bpToX(Math.max(item.start, startBp))
@@ -557,12 +648,16 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
                 onMouseLeave={() => setHoveredItem((curr) => (curr?.id === item.id ? null : curr))}
                 onClick={(e) => {
                   e.stopPropagation()
-                  featureClicked?.({ event: e, annotation: item.feature })
+                  const handler = isPrimer ? (primerClicked ?? featureClicked) : featureClicked
+                  handler?.({ event: e, annotation: item.feature })
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault()
                   e.stopPropagation()
-                  featureRightClicked?.({ event: e, annotation: item.feature })
+                  const handler = isPrimer
+                    ? (primerRightClicked ?? featureRightClicked)
+                    : featureRightClicked
+                  handler?.({ event: e, annotation: item.feature })
                 }}
               >
                 <path
@@ -570,6 +665,7 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
                   fill={style.fill}
                   stroke={selected ? '#2563EB' : hovered ? '#111827' : style.stroke}
                   strokeWidth={selected ? 1.85 : hovered ? 1.45 : 0.95}
+                  strokeDasharray={isPrimer && !selected ? '3 1.5' : undefined}
                   strokeLinejoin="round"
                 />
                 {fitsInside && (
@@ -594,6 +690,7 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
         <g>
           {callouts.items.map((c) => {
             const style = getFeatureVisualStyle(c.item.feature)
+            const isPrimer = primerSet.has(c.item.feature)
             const hovered = hoveredItem?.id === c.item.id
             const selected = isSelected(c.item)
             return (
@@ -605,12 +702,16 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
                 onMouseLeave={() => setHoveredItem((curr) => (curr?.id === c.item.id ? null : curr))}
                 onClick={(e) => {
                   e.stopPropagation()
-                  featureClicked?.({ event: e, annotation: c.item.feature })
+                  const handler = isPrimer ? (primerClicked ?? featureClicked) : featureClicked
+                  handler?.({ event: e, annotation: c.item.feature })
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault()
                   e.stopPropagation()
-                  featureRightClicked?.({ event: e, annotation: c.item.feature })
+                  const handler = isPrimer
+                    ? (primerRightClicked ?? featureRightClicked)
+                    : featureRightClicked
+                  handler?.({ event: e, annotation: c.item.feature })
                 }}
               >
                 <line
@@ -655,6 +756,30 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
               <span>{`${formatBpNumber(hoveredItem.start + 1)}..${formatBpNumber(hoveredItem.end + 1)}`}</span>
               <span>{`${formatBpNumber(hoveredItem.span)} bp`}</span>
               <span>{formatFeatureDirection(hoveredItem.feature)}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!hoveredItem && hoveredCutsite && (
+        <div className="gp-map-tooltip" role="status" aria-live="polite">
+          <span
+            className="gp-tooltip-swatch"
+            style={{ backgroundColor: '#CCFBF1', borderColor: '#0F766E' }}
+          />
+          <div className="gp-tooltip-body">
+            <div className="gp-tooltip-head">
+              <strong className="gp-tooltip-name">{hoveredCutsite.name}</strong>
+              <span className="gp-tooltip-type">{m.cutsiteTypeLabel}</span>
+            </div>
+            <div className="gp-tooltip-meta">
+              {hoveredCutsite.restrictionEnzyme?.site && (
+                <span>{hoveredCutsite.restrictionEnzyme.site.toUpperCase()}</span>
+              )}
+              <span>{`${formatBpNumber(hoveredCutsite.start + 1)}..${formatBpNumber(hoveredCutsite.end + 1)}`}</span>
+              {hoveredCutsite.topSnipPosition != null && (
+                <span>{`cut @ ${formatBpNumber(hoveredCutsite.topSnipPosition + 1)} bp`}</span>
+              )}
             </div>
           </div>
         </div>

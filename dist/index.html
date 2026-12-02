@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Plasmid Viewer</title>
-    <script type="module" crossorigin src="./assets/index-RpnMtrDj.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-_Q7kYxyM.css">
+    <script type="module" crossorigin src="./assets/index-DzSJlZQH.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CsDyoKL9.css">
   </head>
   <body>
     <header id="viewer-header" hidden>
@@ -18,8 +18,56 @@
           <select id="record"></select>
         </div>
       </div>
+      <div class="header-actions">
+        <span id="selection-metrics" class="selection-metrics" hidden></span>
+        <form id="goto-form" class="goto-form">
+          <input
+            id="goto-input"
+            class="goto-input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Go to bp / range"
+            aria-label="Go to base position or range"
+          >
+        </form>
+        <div class="header-popover-wrap">
+          <button
+            id="layers-btn"
+            type="button"
+            class="hdr-btn"
+            aria-expanded="false"
+            aria-controls="layers-popover"
+          >
+            Layers
+          </button>
+          <div id="layers-popover" class="hdr-popover layers-popover" hidden></div>
+        </div>
+        <div class="header-popover-wrap">
+          <button
+            id="features-btn"
+            type="button"
+            class="hdr-btn"
+            aria-expanded="false"
+            aria-controls="features-popover"
+          >
+            <span id="features-btn-label">Features</span>
+            <span id="features-hidden-badge" class="hdr-badge" hidden></span>
+          </button>
+          <div id="features-popover" class="hdr-popover features-popover" hidden></div>
+        </div>
+      </div>
     </header>
     <p id="status" role="status">Loading sequence document…</p>
     <main id="viewer" aria-label="Sequence and map"></main>
+    <div id="feature-modal-backdrop" class="feature-modal-backdrop" hidden>
+      <div
+        id="feature-modal"
+        class="feature-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="feature-modal-title"
+      ></div>
+    </div>
   </body>
 </html>

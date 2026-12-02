@@ -12,7 +12,7 @@ Read-only GenBank and SnapGene plasmid viewer for Orca Desktop editor tabs, feat
 - **Install via Orca CLI**:
 
 ```sh
-orca plugin install luxiangze/plasmid-viewer@v0.1.0
+orca plugin install luxiangze/plasmid-viewer@v0.2.0
 ```
 
 > This plugin runs inside a `sandboxed-ui` isolated editor frame and requests no extra host capabilities (`capabilities: []`). Confirm the one-time approval prompt in Orca when installing or enabling it.
@@ -28,8 +28,11 @@ orca plugin install luxiangze/plasmid-viewer@v0.1.0
 
 - **Side-by-side split view**: Displays the double-stranded DNA sequence and feature tracks on the left and a circular or linear vector map on the right in a clean high-contrast light interface, automatically switching map topology from the file record.
 - **Geneious-inspired vector rendering**: Preserves original feature colors and strand arrowheads, adaptive tick marks, curved internal labels, collision-free external callouts, and an interactive hover feature inspector.
+- **Feature filtering & right-click hide**: Right-click any feature on the sequence or map to hide that annotation, hide all annotations of the same type, or restore hidden annotations; manage visibility from the header `Features` drawer (search, type filter chips, default-on full-length `source` hiding, and one-click restore).
+- **Feature detail inspector**: Inspect all parsed GenBank qualifiers (`/product`, `/note`, `/gene`, `/protein_id`, etc.), GC%/Tm metrics, and protein translation (annotated or computed), with one-click copy for DNA, reverse complement, and protein sequence.
+- **Biological overlay layers**: Toggle **Unique Restriction Sites** (rendered in both the sequence view and circular/linear maps), **CDS Translations**, **ORFs**, and **Primers** from the header `Layers` popover.
+- **Live GC%/Tm metrics & coordinate jump**: View real-time selection span, GC%, and estimated oligo Tm (8–60 bp) in the header, and jump to any 1-based position (`1500`) or range (`1046..1906`) directly.
 - **Smooth base-level zoom & navigation**: Zoom smoothly down to base-pair resolution via the zoom slider or `Bases` / `Full` toggle, rotate or pan via trackpad/drag, and jump across regions using the zoomed minimap.
-- **Sequence interaction & search**: Click any feature to select its corresponding sequence span, copy bases with `Cmd+C` (`Ctrl+C` on Windows/Linux), right-click for `Copy Reverse Complement` or `Copy AA Sequence`, and search with the toolbar Find tool.
 - **Multi-record & bilingual local rendering**: Switch between records in multi-record GenBank files from the header dropdown. Automatically adapts UI text between English and Simplified Chinese using Orca's `orca.locale`, and renders 100% offline with zero network requests (up to 64 MiB per file).
 
 ## Screenshots

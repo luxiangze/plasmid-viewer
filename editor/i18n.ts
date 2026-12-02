@@ -9,6 +9,54 @@ export interface UiMessages {
   topologyCircular: string
   topologyLinear: string
   headerMeta: (formattedBp: string, featureCount: number) => string
+  headerMetaVisible: (formattedBp: string, visibleCount: number, totalCount: number) => string
+  selectionMetricsSummary: (
+    start: string,
+    end: string,
+    lengthBp: string,
+    gcPercent: number,
+    tmCelsius: number | null,
+  ) => string
+  gotoPlaceholder: string
+  gotoTitle: string
+  gotoAria: string
+  ctxHideFeature: (name: string) => string
+  ctxHideFeatureType: (type: string) => string
+  ctxFeatureDetails: string
+  ctxShowAllHidden: (count: number) => string
+  layersBtn: string
+  layersTitle: string
+  layerCutsites: string
+  layerTranslations: string
+  layerOrfs: string
+  layerPrimers: string
+  featuresBtn: string
+  featuresHiddenBadge: (count: number) => string
+  featuresSearchPlaceholder: string
+  hideFullLengthSource: string
+  showAllFeatures: string
+  noMatchingFeatures: string
+  featureShowAction: string
+  featureHideAction: string
+  featureInspectAction: string
+  featureTypeAll: string
+  inspectorTitle: string
+  inspectorCoordinates: string
+  inspectorLength: string
+  inspectorDirection: string
+  inspectorGc: string
+  inspectorTm: string
+  inspectorQualifiers: string
+  inspectorNoQualifiers: string
+  inspectorProteinSeq: string
+  inspectorProteinAnnotated: string
+  inspectorProteinComputed: string
+  copyDna: string
+  copyRevComp: string
+  copyProtein: string
+  copiedFeedback: string
+  closeLabel: string
+  cutsiteTypeLabel: string
   tabSequence: string
   tabCircularMap: string
   tabLinearMap: string
@@ -56,6 +104,54 @@ const EN_MESSAGES: UiMessages = {
   topologyLinear: 'Linear',
   headerMeta: (formattedBp, featureCount) =>
     `${formattedBp} bp · ${featureCount} ${featureCount === 1 ? 'feature' : 'features'}`,
+  headerMetaVisible: (formattedBp, visibleCount, totalCount) =>
+    visibleCount < totalCount
+      ? `${formattedBp} bp · ${visibleCount}/${totalCount} features`
+      : `${formattedBp} bp · ${totalCount} ${totalCount === 1 ? 'feature' : 'features'}`,
+  selectionMetricsSummary: (start, end, lengthBp, gcPercent, tmCelsius) => {
+    const base = `${start}..${end} · ${lengthBp} bp · GC ${gcPercent.toFixed(1)}%`
+    return tmCelsius != null ? `${base} · Tm ${tmCelsius.toFixed(1)}°C` : base
+  },
+  gotoPlaceholder: 'Go to bp / range',
+  gotoTitle: 'Enter a position (e.g. 1500) or range (e.g. 1046..1906) and press Enter',
+  gotoAria: 'Go to base position or range',
+  ctxHideFeature: (name) => `Hide "${name}"`,
+  ctxHideFeatureType: (type) => `Hide all "${type}" features`,
+  ctxFeatureDetails: 'Feature Details…',
+  ctxShowAllHidden: (count) => `Show all hidden features (${count})`,
+  layersBtn: 'Layers',
+  layersTitle: 'Toggle sequence & map overlays',
+  layerCutsites: 'Unique Restriction Sites',
+  layerTranslations: 'CDS Translations',
+  layerOrfs: 'Open Reading Frames (ORFs)',
+  layerPrimers: 'Primers',
+  featuresBtn: 'Features',
+  featuresHiddenBadge: (count) => `${count} hidden`,
+  featuresSearchPlaceholder: 'Filter by name, type, or note…',
+  hideFullLengthSource: 'Hide full-length source feature',
+  showAllFeatures: 'Show all',
+  noMatchingFeatures: 'No matching features',
+  featureShowAction: 'Show feature',
+  featureHideAction: 'Hide feature',
+  featureInspectAction: 'Inspect details',
+  featureTypeAll: 'All',
+  inspectorTitle: 'Feature Details',
+  inspectorCoordinates: 'Coordinates',
+  inspectorLength: 'Length',
+  inspectorDirection: 'Strand',
+  inspectorGc: 'GC Content',
+  inspectorTm: 'Est. Tm',
+  inspectorQualifiers: 'Qualifiers',
+  inspectorNoQualifiers: 'No additional qualifiers recorded in this file.',
+  inspectorProteinSeq: 'Protein Translation',
+  inspectorProteinAnnotated: 'Annotated',
+  inspectorProteinComputed: 'Translated',
+  copyDna: 'Copy DNA',
+  copyRevComp: 'Copy RevComp',
+  copyProtein: 'Copy Protein',
+  copiedFeedback: 'Copied',
+  closeLabel: 'Close',
+  cutsiteTypeLabel: 'Restriction site',
   tabSequence: 'Sequence',
   tabCircularMap: 'Circular Map',
   tabLinearMap: 'Linear Map',
@@ -102,6 +198,54 @@ const ZH_MESSAGES: UiMessages = {
   topologyCircular: '环形',
   topologyLinear: '线性',
   headerMeta: (formattedBp, featureCount) => `${formattedBp} bp · ${featureCount} 个注释`,
+  headerMetaVisible: (formattedBp, visibleCount, totalCount) =>
+    visibleCount < totalCount
+      ? `${formattedBp} bp · ${visibleCount}/${totalCount} 个注释`
+      : `${formattedBp} bp · ${totalCount} 个注释`,
+  selectionMetricsSummary: (start, end, lengthBp, gcPercent, tmCelsius) => {
+    const base = `已选 ${start}..${end} · ${lengthBp} bp · GC ${gcPercent.toFixed(1)}%`
+    return tmCelsius != null ? `${base} · Tm ${tmCelsius.toFixed(1)}°C` : base
+  },
+  gotoPlaceholder: '跳转坐标 / 范围',
+  gotoTitle: '输入坐标（如 1500）或范围（如 1046..1906）后按回车',
+  gotoAria: '跳转到碱基坐标或范围',
+  ctxHideFeature: (name) => `隐藏 "${name}"`,
+  ctxHideFeatureType: (type) => `隐藏所有 "${type}" 注释`,
+  ctxFeatureDetails: '查看注释详情…',
+  ctxShowAllHidden: (count) => `显示全部已隐藏注释 (${count})`,
+  layersBtn: '图层',
+  layersTitle: '切换序列与图谱图层',
+  layerCutsites: '单一酶切位点',
+  layerTranslations: 'CDS 翻译',
+  layerOrfs: '开放阅读框 (ORF)',
+  layerPrimers: '引物',
+  featuresBtn: '注释',
+  featuresHiddenBadge: (count) => `隐 ${count}`,
+  featuresSearchPlaceholder: '按名称、类型或备注筛选…',
+  hideFullLengthSource: '隐藏全长 source 注释',
+  showAllFeatures: '全部显示',
+  noMatchingFeatures: '没有匹配的注释',
+  featureShowAction: '显示此注释',
+  featureHideAction: '隐藏此注释',
+  featureInspectAction: '查看详情',
+  featureTypeAll: '全部',
+  inspectorTitle: '注释详情',
+  inspectorCoordinates: '坐标范围',
+  inspectorLength: '长度',
+  inspectorDirection: '方向',
+  inspectorGc: 'GC 含量',
+  inspectorTm: '估算 Tm',
+  inspectorQualifiers: '限定词 / 备注',
+  inspectorNoQualifiers: '该注释无附加限定词信息。',
+  inspectorProteinSeq: '蛋白翻译序列',
+  inspectorProteinAnnotated: '文件注释',
+  inspectorProteinComputed: '实时翻译',
+  copyDna: '复制 DNA',
+  copyRevComp: '复制反向互补',
+  copyProtein: '复制蛋白',
+  copiedFeedback: '已复制',
+  closeLabel: '关闭',
+  cutsiteTypeLabel: '酶切位点',
   tabSequence: '序列',
   tabCircularMap: '环形图谱',
   tabLinearMap: '线性图谱',
