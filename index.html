@@ -29,6 +29,11 @@
             aria-label="Go to base position or range"
           >
         </form>
+        <div id="edit-actions" class="header-edit-group" hidden>
+          <button id="undo-btn" type="button" class="hdr-btn hdr-icon-btn" disabled aria-label="Undo">↶</button>
+          <button id="redo-btn" type="button" class="hdr-btn hdr-icon-btn" disabled aria-label="Redo">↷</button>
+          <button id="edit-seq-btn" type="button" class="hdr-btn">Edit Seq</button>
+        </div>
         <div class="header-popover-wrap">
           <button
             id="layers-btn"
@@ -67,6 +72,7 @@
         aria-labelledby="feature-modal-title"
       ></div>
     </div>
+    <div id="toast" class="viewer-toast" role="status" aria-live="polite" hidden></div>
     <script type="module" src="./editor/main.ts"></script>
   </body>
 </html>

@@ -1152,6 +1152,8 @@ Apache License
 
 ## @teselagen/ove - 0.8.42
 
+## @teselagen/range-utils - 0.3.20
+
 ## call-bind-apply-helpers - 1.0.2 (MIT)
 
 MIT License

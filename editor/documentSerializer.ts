@@ -145,6 +145,7 @@ export function serializeGenbankRecords(
       : Object.values(rec.features ?? {})
     const sanitized = {
       ...rec,
+      size: rec.sequence.length,
       features: rawFeatures.map(sanitizeFeatureForGenbank),
     }
     const text = jsonToGenbank(sanitized, { reformatSeqName: false })
@@ -189,8 +190,61 @@ function setOrRemoveXmlAttr(
   return `${tagAttrs}${replacement}`
 }
 
+function toSnapGeneRanges(
+  start0: number,
+  end0: number,
+  seqLen: number,
+  circular: boolean,
+): Array<[number, number]> {
+  if (circular && start0 > end0) {
+    return [
+      [start0 + 1, seqLen],
+      [1, end0 + 1],
+    ]
+  }
+  return [[start0 + 1, end0 + 1]]
+}
+
+function rebuildFeatureSegments(
+  inner: string,
+  ranges: Array<[number, number]>,
+  colorOverride?: string,
+): string {
+  const segmentRe = /<Segment\b([^>]*?)(?:\/>|>[\s\S]*?<\/Segment>)/g
+  const firstSegmentMatch = /<Segment\b([^>]*?)(?:\/>|>[\s\S]*?<\/Segment>)/.exec(inner)
+  const existingSegAttrs = firstSegmentMatch?.[1] ?? ' type="standard"'
+  let baseSegAttrs = existingSegAttrs
+  if (colorOverride) {
+    baseSegAttrs = setOrRemoveXmlAttr(baseSegAttrs, 'color', colorOverride)
+  }
+  if (!getXmlAttr(baseSegAttrs, 'type')) {
+    baseSegAttrs = setOrRemoveXmlAttr(baseSegAttrs, 'type', 'standard')
+  }
+
+  const rebuiltSegments = ranges
+    .map(([s1, e1]) => `<Segment${setOrRemoveXmlAttr(baseSegAttrs, 'range', `${s1}-${e1}`)}/>`)
+    .join('')
+
+  if (!firstSegmentMatch) {
+    return `${rebuiltSegments}${inner}`
+  }
+
+  let replacedSegments = false
+  return inner.replace(segmentRe, () => {
+    if (!replacedSegments) {
+      replacedSegments = true
+      return rebuiltSegments
+    }
+    return ''
+  })
+}
+
+function stripTranslationQualifier(inner: string): string {
+  return inner.replace(/<Q\b[^>]*\bname\s*=\s*["']translation["'][^>]*?(?:\/>|>[\s\S]*?<\/Q>)/g, '')
+}
+
 function patchFeatureXmlElement(
-  fullMatch: string,
+  _fullMatch: string,
   rawAttrs: string,
   rawInner: string | undefined,
   patch: FeatureEditPatch,
@@ -203,43 +257,11 @@ function patchFeatureXmlElement(
   nextAttrs = setOrRemoveXmlAttr(nextAttrs, 'directionality', dirAttr)
 
   let inner = rawInner ?? ''
-
-  // Inspect first Segment to preserve non-range attributes such as `type` and existing `color`.
-  const segmentRe = /<Segment\b([^>]*?)(?:\/>|>[\s\S]*?<\/Segment>)/g
   const firstSegmentMatch = /<Segment\b([^>]*?)(?:\/>|>[\s\S]*?<\/Segment>)/.exec(inner)
-  const existingSegAttrs = firstSegmentMatch?.[1] ?? ' type="standard"'
-  const existingSegColor = getXmlAttr(existingSegAttrs, 'color')
+  const existingSegColor = firstSegmentMatch ? getXmlAttr(firstSegmentMatch[1], 'color') : undefined
   const normalizedColor = normalizeHexColor(patch.color) ?? existingSegColor ?? '#a6acb3'
-
-  let baseSegAttrs = setOrRemoveXmlAttr(existingSegAttrs, 'color', normalizedColor)
-  if (!getXmlAttr(baseSegAttrs, 'type')) {
-    baseSegAttrs = setOrRemoveXmlAttr(baseSegAttrs, 'type', 'standard')
-  }
-
-  const ranges: Array<[number, number]> =
-    circular && patch.start > patch.end
-      ? [
-          [patch.start + 1, seqLen],
-          [1, patch.end + 1],
-        ]
-      : [[patch.start + 1, patch.end + 1]]
-
-  const rebuiltSegments = ranges
-    .map(([s1, e1]) => `<Segment${setOrRemoveXmlAttr(baseSegAttrs, 'range', `${s1}-${e1}`)}/>`)
-    .join('')
-
-  if (firstSegmentMatch) {
-    let replacedSegments = false
-    inner = inner.replace(segmentRe, () => {
-      if (!replacedSegments) {
-        replacedSegments = true
-        return rebuiltSegments
-      }
-      return ''
-    })
-  } else {
-    inner = `${rebuiltSegments}${inner}`
-  }
+  const ranges = toSnapGeneRanges(patch.start, patch.end, seqLen, circular)
+  inner = rebuildFeatureSegments(inner, ranges, normalizedColor)
 
   // Keep <Q name="color"> synced if present.
   if (patch.color) {
@@ -248,7 +270,7 @@ function patchFeatureXmlElement(
       /(<Q\b[^>]*\bname\s*=\s*["']color["'][^>]*>)([\s\S]*?)(<\/Q>)/,
       (_m, open, qBody, close) => {
         if (/<V\b/.test(qBody)) {
-          return `${open}${qBody.replace(/<V\b([^>]*?)\/>/, (_vm, vAttrs) => `<V${setOrRemoveXmlAttr(vAttrs, 'text', colorVal)}/>`)}${close}`
+          return `${open}${qBody.replace(/<V\b([^>]*?)\/>/, (_vm: string, vAttrs: string) => `<V${setOrRemoveXmlAttr(vAttrs, 'text', colorVal)}/>`)}${close}`
         }
         return `${open}<V text="${escapeXmlAttr(colorVal)}"/>${close}`
       },
@@ -299,13 +321,65 @@ function patchFeatureXmlElement(
   return `<Feature${nextAttrs}>${inner}</Feature>`
 }
 
-/** Patch a single feature inside SnapGene packet type 10 while copying all other packets losslessly. */
-export function patchSnapGeneFeaturePacket(
-  bytes: ArrayBuffer,
-  featureIndex: number,
-  patch: FeatureEditPatch,
+export interface SnapGeneFeatureSyncOp {
+  deleted?: boolean
+  start?: number
+  end?: number
+  locations?: Array<{ start: number; end: number }>
+  direction?: 1 | -1 | 0
+  clearTranslation?: boolean
+  patch?: FeatureEditPatch
+}
+
+function syncFeatureXmlElement(
+  fullMatch: string,
+  rawAttrs: string,
+  rawInner: string | undefined,
+  op: SnapGeneFeatureSyncOp,
   seqLen: number,
   circular: boolean,
+): string {
+  if (op.deleted) return ''
+  if (op.patch) {
+    const patched = patchFeatureXmlElement(fullMatch, rawAttrs, rawInner, op.patch, seqLen, circular)
+    return op.clearTranslation ? stripTranslationQualifier(patched) : patched
+  }
+
+  let nextAttrs = rawAttrs
+  if (op.direction !== undefined) {
+    const dirAttr = op.direction === 1 ? '1' : op.direction === -1 ? '2' : null
+    nextAttrs = setOrRemoveXmlAttr(nextAttrs, 'directionality', dirAttr)
+  }
+
+  let inner = rawInner ?? ''
+  if (op.locations && op.locations.length > 1) {
+    const ranges = op.locations.flatMap((loc) =>
+      toSnapGeneRanges(loc.start, loc.end, seqLen, circular),
+    )
+    inner = rebuildFeatureSegments(inner, ranges)
+  } else if (op.start !== undefined && op.end !== undefined) {
+    const ranges = toSnapGeneRanges(op.start, op.end, seqLen, circular)
+    inner = rebuildFeatureSegments(inner, ranges)
+  }
+
+  if (op.clearTranslation) {
+    inner = stripTranslationQualifier(inner)
+  }
+
+  if (rawInner === undefined && !inner) {
+    return `<Feature${nextAttrs}/>`
+  }
+  return `<Feature${nextAttrs}>${inner}</Feature>`
+}
+
+type PacketTransformResult =
+  | { action: 'copy' }
+  | { action: 'drop' }
+  | { action: 'replace'; payload: Uint8Array }
+
+function rewriteSnapGenePackets(
+  bytes: ArrayBuffer,
+  transformPacket: (packetType: number, payload: Uint8Array) => PacketTransformResult,
 ): ArrayBuffer {
   const view = new DataView(bytes)
   const src = new Uint8Array(bytes)
@@ -319,10 +393,6 @@ export function patchSnapGeneFeaturePacket(
   }
 
   const chunks: Uint8Array[] = [src.subarray(0, 19)]
-  let patchedPacket10 = false
-  const decoder = new TextDecoder('utf-8')
-  const encoder = new TextEncoder()
-
   for (let offset = 19; offset < view.byteLength; ) {
     if (offset + 5 > view.byteLength) {
       throw new Error('Truncated SnapGene packet header')
@@ -334,39 +404,20 @@ export function patchSnapGeneFeaturePacket(
       throw new Error('Truncated SnapGene packet payload')
     }
 
-    if (packetType === 10 && !patchedPacket10) {
-      const xml = decoder.decode(src.subarray(offset + 5, payloadEnd))
-      const featureRe = /<Feature\b([^>]*?)(?:\/>|>([\s\S]*?)<\/Feature>)/g
-      let currentIdx = 0
-      let foundFeature = false
-
-      const nextXml = xml.replace(featureRe, (fullMatch, rawAttrs: string, rawInner?: string) => {
-        if (currentIdx++ !== featureIndex) return fullMatch
-        foundFeature = true
-        return patchFeatureXmlElement(fullMatch, rawAttrs, rawInner, patch, seqLen, circular)
-      })
-
-      if (!foundFeature) {
-        throw new Error(`SnapGene feature index ${featureIndex} not found in packet 10`)
-      }
-
-      const nextPayload = encoder.encode(nextXml)
-      const packetBuf = new Uint8Array(5 + nextPayload.byteLength)
-      const packetView = new DataView(packetBuf.buffer)
-      packetView.setUint8(0, 10)
-      packetView.setUint32(1, nextPayload.byteLength)
-      packetBuf.set(nextPayload, 5)
-      chunks.push(packetBuf)
-      patchedPacket10 = true
-    } else {
+    const payload = src.subarray(offset + 5, payloadEnd)
+    const res = transformPacket(packetType, payload)
+    if (res.action === 'copy') {
       chunks.push(src.subarray(offset, payloadEnd))
+    } else if (res.action === 'replace') {
+      const packetBuf = new Uint8Array(5 + res.payload.byteLength)
+      const packetView = new DataView(packetBuf.buffer)
+      packetView.setUint8(0, packetType)
+      packetView.setUint32(1, res.payload.byteLength)
+      packetBuf.set(res.payload, 5)
+      chunks.push(packetBuf)
     }
 
     offset = payloadEnd
-  }
-
-  if (!patchedPacket10) {
-    throw new Error('SnapGene features packet (type 10) not found')
   }
 
   const totalLen = chunks.reduce((acc, c) => acc + c.byteLength, 0)
@@ -377,4 +428,131 @@ export function patchSnapGeneFeaturePacket(
     writeOffset += chunk.byteLength
   }
   return out.buffer
+}
+
+/** Patch a single feature inside SnapGene packet type 10 while copying all other packets losslessly. */
+export function patchSnapGeneFeaturePacket(
+  bytes: ArrayBuffer,
+  featureIndex: number,
+  patch: FeatureEditPatch,
+  seqLen: number,
+  circular: boolean,
+): ArrayBuffer {
+  const decoder = new TextDecoder('utf-8')
+  const encoder = new TextEncoder()
+  let patchedPacket10 = false
+
+  const out = rewriteSnapGenePackets(bytes, (packetType, payload) => {
+    if (packetType !== 10 || patchedPacket10) {
+      return { action: 'copy' }
+    }
+    const xml = decoder.decode(payload)
+    const featureRe = /<Feature\b([^>]*?)(?:\/>|>([\s\S]*?)<\/Feature>)/g
+    let currentIdx = 0
+    let foundFeature = false
+
+    const nextXml = xml.replace(featureRe, (fullMatch, rawAttrs: string, rawInner?: string) => {
+      if (currentIdx++ !== featureIndex) return fullMatch
+      foundFeature = true
+      return patchFeatureXmlElement(fullMatch, rawAttrs, rawInner, patch, seqLen, circular)
+    })
+
+    if (!foundFeature) {
+      throw new Error(`SnapGene feature index ${featureIndex} not found in packet 10`)
+    }
+
+    patchedPacket10 = true
+    return { action: 'replace', payload: encoder.encode(nextXml) }
+  })
+
+  if (!patchedPacket10) {
+    throw new Error('SnapGene features packet (type 10) not found')
+  }
+  return out
+}
+
+/** Patch DNA sequence (Packet 0), features (Packet 10), and primer binding sites (Packet 5) in SnapGene .dna. */
+export function patchSnapGeneSequenceAndFeatures(
+  bytes: ArrayBuffer,
+  nextSequence: string,
+  featureOps: SnapGeneFeatureSyncOp[],
+  circular: boolean,
+  adjustPrimerRange?: (start0: number, end0: number) => { start: number; end: number } | null,
+): ArrayBuffer {
+  const decoder = new TextDecoder('utf-8')
+  const encoder = new TextEncoder()
+  const seqBytes = encoder.encode(nextSequence)
+  let patchedPacket0 = false
+  let patchedPacket10 = false
+
+  const out = rewriteSnapGenePackets(bytes, (packetType, payload) => {
+    if (packetType === 1) {
+      throw new Error('Compressed SnapGene DNA packet (type 1) is not supported for editing')
+    }
+    if (packetType === 0 && !patchedPacket0) {
+      if (payload.byteLength < 1) {
+        throw new Error('Invalid SnapGene DNA packet payload')
+      }
+      const nextPayload = new Uint8Array(1 + seqBytes.byteLength)
+      nextPayload[0] = payload[0]
+      nextPayload.set(seqBytes, 1)
+      patchedPacket0 = true
+      return { action: 'replace', payload: nextPayload }
+    }
+    // Drop legacy enzyme site caches so SnapGene recomputes cutsites from the new DNA sequence.
+    if (packetType === 2 || packetType === 3) {
+      return { action: 'drop' }
+    }
+    if (packetType === 10 && !patchedPacket10) {
+      const xml = decoder.decode(payload)
+      const featureRe = /<Feature\b([^>]*?)(?:\/>|>([\s\S]*?)<\/Feature>)/g
+      let currentIdx = 0
+      const nextXml = xml.replace(featureRe, (fullMatch, rawAttrs: string, rawInner?: string) => {
+        const op = featureOps[currentIdx++]
+        if (!op) return fullMatch
+        return syncFeatureXmlElement(
+          fullMatch,
+          rawAttrs,
+          rawInner,
+          op,
+          nextSequence.length,
+          circular,
+        )
+      })
+      patchedPacket10 = true
+      return { action: 'replace', payload: encoder.encode(nextXml) }
+    }
+    if (packetType === 5 && adjustPrimerRange) {
+      const xml = decoder.decode(payload)
+      if (!/<BindingSite\b/.test(xml)) {
+        return { action: 'copy' }
+      }
+      const nextXml = xml.replace(
+        /<BindingSite\b([^>]*?)(?:\/>|>[\s\S]*?<\/BindingSite>)/g,
+        (fullMatch, attrs: string) => {
+          const loc = getXmlAttr(attrs, 'location')
+          if (!loc) return fullMatch
+          const rangeMatch = /^(\d+)\s*-\s*(\d+)$/.exec(loc.trim())
+          if (!rangeMatch) return fullMatch
+          const s1 = Number.parseInt(rangeMatch[1], 10)
+          const e1 = Number.parseInt(rangeMatch[2], 10)
+          const adjusted = adjustPrimerRange(s1 - 1, e1 - 1)
+          if (!adjusted) return ''
+          const nextAttrs = setOrRemoveXmlAttr(attrs, 'location', `${adjusted.start + 1}-${adjusted.end + 1}`)
+          return fullMatch.endsWith('/>')
+            ? `<BindingSite${nextAttrs}/>`
+            : fullMatch.replace(`<BindingSite${attrs}`, `<BindingSite${nextAttrs}`)
+        },
+      )
+      return nextXml === xml
+        ? { action: 'copy' }
+        : { action: 'replace', payload: encoder.encode(nextXml) }
+    }
+    return { action: 'copy' }
+  })
+
+  if (!patchedPacket0) {
+    throw new Error('SnapGene DNA packet (type 0) not found')
+  }
+  return out
 }

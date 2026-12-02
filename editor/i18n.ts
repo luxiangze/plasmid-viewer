@@ -43,6 +43,52 @@ export interface UiMessages {
   readOnlyEditNotice: string
   saveFailedNotice: string
   dblClickEditHint: string
+  editSeqBtn: string
+  editSeqTitle: string
+  undoTitle: string
+  redoTitle: string
+  ctxEditSequence: string
+  ctxInsertSequenceHere: string
+  ctxReverseComplementSelection: string
+  ctxDeleteSelection: string
+  fieldSequenceTopStrand: string
+  btnRevComp: string
+  seqModifiedDelta: (delta: number) => string
+  seqAutoEndHint: (start1: string, end1: string) => string
+  seqModalTitle: string
+  seqModeReplace: string
+  seqModeInsert: string
+  fieldInsertPosition: string
+  insertPositionHint: string
+  fieldDnaBases: string
+  dnaInputPlaceholder: string
+  btnClearDelete: string
+  btnApplySeq: string
+  btnDeleteRange: (count: string) => string
+  seqPreviewReplace: (
+    oldLen: string,
+    newLen: string,
+    delta: number,
+    totalLen: string,
+    gcPercent: number | null,
+  ) => string
+  seqPreviewDelete: (delLen: string, totalLen: string) => string
+  seqPreviewInsert: (insLen: string, totalLen: string, gcPercent: number | null) => string
+  seqImpactAdjusted: (count: number) => string
+  seqImpactDeleted: (deletedCount: number, adjustedCount: number) => string
+  errInvalidDnaChars: (chars: string) => string
+  errEmptyInsert: string
+  errDeleteEntireSequence: string
+  errPositionInvalid: (seqLen: string) => string
+  toastInserted: (count: string) => string
+  toastReplaced: (oldLen: string, newLen: string) => string
+  toastDeleted: (count: string) => string
+  toastRevComp: (count: string) => string
+  toastFeatureSaved: string
+  toastUndone: string
+  toastRedone: string
+  toastClipboardNoDna: string
+  toastCannotDeleteAll: string
   layersBtn: string
   layersTitle: string
   layerCutsites: string
@@ -160,6 +206,56 @@ const EN_MESSAGES: UiMessages = {
   readOnlyEditNotice: 'This document is read-only; changes cannot be saved.',
   saveFailedNotice: 'Unable to save feature changes to this file.',
   dblClickEditHint: 'Double-click to edit',
+  editSeqBtn: 'Edit Seq',
+  editSeqTitle: 'Insert, replace, or delete DNA bases',
+  undoTitle: 'Undo (⌘Z)',
+  redoTitle: 'Redo (⇧⌘Z)',
+  ctxEditSequence: 'Edit / Replace Sequence…',
+  ctxInsertSequenceHere: 'Insert Sequence Here…',
+  ctxReverseComplementSelection: 'Reverse Complement Selection',
+  ctxDeleteSelection: 'Delete Selected Sequence',
+  fieldSequenceTopStrand: "DNA Sequence (5'→3' top strand)",
+  btnRevComp: 'RevComp',
+  seqModifiedDelta: (delta) => (delta > 0 ? `+${delta} bp` : delta < 0 ? `${delta} bp` : 'Modified'),
+  seqAutoEndHint: (start1, end1) => `Coordinates will auto-update to ${start1}..${end1} on save.`,
+  seqModalTitle: 'Edit Sequence',
+  seqModeReplace: 'Replace / Edit Range',
+  seqModeInsert: 'Insert at Position',
+  fieldInsertPosition: 'Insert after position (bp)',
+  insertPositionHint: '0 = before bp 1',
+  fieldDnaBases: "DNA Bases (5'→3')",
+  dnaInputPlaceholder: 'Enter A/T/G/C/N bases or paste FASTA sequence…',
+  btnClearDelete: 'Clear (Delete)',
+  btnApplySeq: 'Apply',
+  btnDeleteRange: (count) => `Delete ${count} bp`,
+  seqPreviewReplace: (oldLen, newLen, delta, totalLen, gcPercent) => {
+    const sign = delta > 0 ? `+${delta}` : `${delta}`
+    const gc = gcPercent != null ? ` · GC ${gcPercent.toFixed(1)}%` : ''
+    return `Replace ${oldLen} bp → ${newLen} bp (${sign} bp) · Total ${totalLen} bp${gc}`
+  },
+  seqPreviewDelete: (delLen, totalLen) => `Delete ${delLen} bp · Total ${totalLen} bp`,
+  seqPreviewInsert: (insLen, totalLen, gcPercent) => {
+    const gc = gcPercent != null ? ` · GC ${gcPercent.toFixed(1)}%` : ''
+    return `Insert +${insLen} bp · Total ${totalLen} bp${gc}`
+  },
+  seqImpactAdjusted: (count) => `${count} ${count === 1 ? 'feature' : 'features'} adjusted`,
+  seqImpactDeleted: (deletedCount, adjustedCount) =>
+    adjustedCount > 0
+      ? `${deletedCount} deleted · ${adjustedCount} adjusted`
+      : `${deletedCount} ${deletedCount === 1 ? 'feature' : 'features'} will be deleted`,
+  errInvalidDnaChars: (chars) => `Unsupported characters: ${chars} (valid IUPAC DNA: A/T/G/C/U/R/Y/S/W/K/M/B/D/H/V/N)`,
+  errEmptyInsert: 'Enter at least one DNA base to insert.',
+  errDeleteEntireSequence: 'Cannot delete the entire sequence.',
+  errPositionInvalid: (seqLen) => `Position must be an integer between 0 and ${seqLen}.`,
+  toastInserted: (count) => `Inserted ${count} bp`,
+  toastReplaced: (oldLen, newLen) => `Replaced ${oldLen} bp → ${newLen} bp`,
+  toastDeleted: (count) => `Deleted ${count} bp`,
+  toastRevComp: (count) => `Reverse-complemented ${count} bp`,
+  toastFeatureSaved: 'Feature changes saved',
+  toastUndone: 'Undone',
+  toastRedone: 'Redone',
+  toastClipboardNoDna: 'Clipboard does not contain valid DNA bases',
+  toastCannotDeleteAll: 'Cannot delete the entire sequence',
   layersBtn: 'Layers',
   layersTitle: 'Toggle sequence & map overlays',
   layerCutsites: 'Unique Restriction Sites',
@@ -276,6 +372,56 @@ const ZH_MESSAGES: UiMessages = {
   readOnlyEditNotice: '当前文档为只读状态，无法保存修改。',
   saveFailedNotice: '无法将特征修改写入当前文件。',
   dblClickEditHint: '双击编辑',
+  editSeqBtn: '编辑序列',
+  editSeqTitle: '插入、替换或删除 DNA 碱基序列',
+  undoTitle: '撤销 (⌘Z)',
+  redoTitle: '重做 (⇧⌘Z)',
+  ctxEditSequence: '编辑 / 替换选中序列…',
+  ctxInsertSequenceHere: '在此处插入序列…',
+  ctxReverseComplementSelection: '反向互补选中序列',
+  ctxDeleteSelection: '删除选中序列',
+  fieldSequenceTopStrand: "DNA 序列（5'→3' 正义链）",
+  btnRevComp: '反向互补',
+  seqModifiedDelta: (delta) => (delta > 0 ? `+${delta} bp` : delta < 0 ? `${delta} bp` : '已修改'),
+  seqAutoEndHint: (start1, end1) => `保存后起止坐标将自动更新为 ${start1}..${end1}。`,
+  seqModalTitle: '编辑序列',
+  seqModeReplace: '替换 / 编辑范围',
+  seqModeInsert: '在位置插入',
+  fieldInsertPosition: '插入位置（碱基后）',
+  insertPositionHint: '0 = 第 1 位之前',
+  fieldDnaBases: "DNA 碱基序列（5'→3'）",
+  dnaInputPlaceholder: '输入 A/T/G/C/N 碱基或粘贴 FASTA 序列…',
+  btnClearDelete: '清空（删除）',
+  btnApplySeq: '应用修改',
+  btnDeleteRange: (count) => `删除 ${count} bp`,
+  seqPreviewReplace: (oldLen, newLen, delta, totalLen, gcPercent) => {
+    const sign = delta > 0 ? `+${delta}` : `${delta}`
+    const gc = gcPercent != null ? ` · GC ${gcPercent.toFixed(1)}%` : ''
+    return `替换 ${oldLen} bp → ${newLen} bp (${sign} bp) · 总长 ${totalLen} bp${gc}`
+  },
+  seqPreviewDelete: (delLen, totalLen) => `删除 ${delLen} bp · 总长 ${totalLen} bp`,
+  seqPreviewInsert: (insLen, totalLen, gcPercent) => {
+    const gc = gcPercent != null ? ` · GC ${gcPercent.toFixed(1)}%` : ''
+    return `插入 +${insLen} bp · 总长 ${totalLen} bp${gc}`
+  },
+  seqImpactAdjusted: (count) => `同步调整 ${count} 个注释`,
+  seqImpactDeleted: (deletedCount, adjustedCount) =>
+    adjustedCount > 0
+      ? `将删除 ${deletedCount} 个注释 · 调整 ${adjustedCount} 个注释`
+      : `将删除 ${deletedCount} 个注释`,
+  errInvalidDnaChars: (chars) => `包含不支持的字符：${chars}（允许 IUPAC 碱基 A/T/G/C/U/R/Y/S/W/K/M/B/D/H/V/N）`,
+  errEmptyInsert: '请输入至少一个 DNA 碱基。',
+  errDeleteEntireSequence: '不能删除整条序列。',
+  errPositionInvalid: (seqLen) => `插入位置必须为 0 到 ${seqLen} 之间的整数。`,
+  toastInserted: (count) => `已插入 ${count} bp`,
+  toastReplaced: (oldLen, newLen) => `已替换 ${oldLen} bp → ${newLen} bp`,
+  toastDeleted: (count) => `已删除 ${count} bp`,
+  toastRevComp: (count) => `已反向互补 ${count} bp`,
+  toastFeatureSaved: '已保存特征修改',
+  toastUndone: '已撤销',
+  toastRedone: '已重做',
+  toastClipboardNoDna: '剪贴板中没有有效的 DNA 碱基',
+  toastCannotDeleteAll: '不能删除整条序列',
   layersBtn: '图层',
   layersTitle: '切换序列与图谱图层',
   layerCutsites: '单一酶切位点',
