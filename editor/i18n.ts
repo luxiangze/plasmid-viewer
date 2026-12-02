@@ -22,8 +22,27 @@ export interface UiMessages {
   gotoAria: string
   ctxHideFeature: (name: string) => string
   ctxHideFeatureType: (type: string) => string
+  ctxEditFeature: (name: string) => string
   ctxFeatureDetails: string
   ctxShowAllHidden: (count: number) => string
+  editFeatureBtn: string
+  editModalTitle: string
+  fieldName: string
+  fieldType: string
+  fieldStart: string
+  fieldEnd: string
+  fieldDirection: string
+  fieldColor: string
+  fieldNote: string
+  fieldNotePlaceholder: string
+  saveBtn: string
+  cancelBtn: string
+  errNameRequired: string
+  errTypeRequired: string
+  errRangeInvalid: (seqLen: string, circular: boolean) => string
+  readOnlyEditNotice: string
+  saveFailedNotice: string
+  dblClickEditHint: string
   layersBtn: string
   layersTitle: string
   layerCutsites: string
@@ -117,8 +136,30 @@ const EN_MESSAGES: UiMessages = {
   gotoAria: 'Go to base position or range',
   ctxHideFeature: (name) => `Hide "${name}"`,
   ctxHideFeatureType: (type) => `Hide all "${type}" features`,
+  ctxEditFeature: (name) => `Edit "${name}"…`,
   ctxFeatureDetails: 'Feature Details…',
   ctxShowAllHidden: (count) => `Show all hidden features (${count})`,
+  editFeatureBtn: 'Edit',
+  editModalTitle: 'Edit Feature',
+  fieldName: 'Name / Label',
+  fieldType: 'Type',
+  fieldStart: 'Start (bp)',
+  fieldEnd: 'End (bp)',
+  fieldDirection: 'Strand / Direction',
+  fieldColor: 'Color',
+  fieldNote: 'Note',
+  fieldNotePlaceholder: 'Optional note or description…',
+  saveBtn: 'Save',
+  cancelBtn: 'Cancel',
+  errNameRequired: 'Feature name cannot be empty.',
+  errTypeRequired: 'Feature type cannot be empty.',
+  errRangeInvalid: (seqLen, circular) =>
+    circular
+      ? `Coordinates must be integers between 1 and ${seqLen}.`
+      : `Coordinates must be integers between 1 and ${seqLen}, with Start ≤ End.`,
+  readOnlyEditNotice: 'This document is read-only; changes cannot be saved.',
+  saveFailedNotice: 'Unable to save feature changes to this file.',
+  dblClickEditHint: 'Double-click to edit',
   layersBtn: 'Layers',
   layersTitle: 'Toggle sequence & map overlays',
   layerCutsites: 'Unique Restriction Sites',
@@ -211,8 +252,30 @@ const ZH_MESSAGES: UiMessages = {
   gotoAria: '跳转到碱基坐标或范围',
   ctxHideFeature: (name) => `隐藏 "${name}"`,
   ctxHideFeatureType: (type) => `隐藏所有 "${type}" 注释`,
+  ctxEditFeature: (name) => `编辑 "${name}"…`,
   ctxFeatureDetails: '查看注释详情…',
   ctxShowAllHidden: (count) => `显示全部已隐藏注释 (${count})`,
+  editFeatureBtn: '编辑',
+  editModalTitle: '编辑特征',
+  fieldName: '名称 / 标签',
+  fieldType: '类型',
+  fieldStart: '起始位置 (bp)',
+  fieldEnd: '结束位置 (bp)',
+  fieldDirection: '方向',
+  fieldColor: '颜色',
+  fieldNote: '备注',
+  fieldNotePlaceholder: '可选备注或说明…',
+  saveBtn: '保存',
+  cancelBtn: '取消',
+  errNameRequired: '特征名称不能为空。',
+  errTypeRequired: '特征类型不能为空。',
+  errRangeInvalid: (seqLen, circular) =>
+    circular
+      ? `坐标必须为 1 到 ${seqLen} 之间的整数。`
+      : `坐标必须为 1 到 ${seqLen} 之间的整数，且起始位置不能大于结束位置。`,
+  readOnlyEditNotice: '当前文档为只读状态，无法保存修改。',
+  saveFailedNotice: '无法将特征修改写入当前文件。',
+  dblClickEditHint: '双击编辑',
   layersBtn: '图层',
   layersTitle: '切换序列与图谱图层',
   layerCutsites: '单一酶切位点',

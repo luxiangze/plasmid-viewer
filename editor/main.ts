@@ -1,16 +1,23 @@
-import type { EditorContent } from 'orca/frame'
+import type { EditorContent, EditorSession } from 'orca/frame'
 import { genbankToJson, snapgeneToJson } from '@teselagen/bio-parsers'
 import { createVectorEditor } from '@teselagen/ove'
 import '@teselagen/ove/ove.css'
 import './style.css'
+import {
+  COMMON_FEATURE_TYPES,
+  FEATURE_COLOR_PRESETS,
+  applyFeaturePatch,
+  patchSnapGeneFeaturePacket,
+  serializeGenbankRecords,
+  type FeatureEditPatch,
+} from './documentSerializer'
 import { GeneiousCircularView } from './GeneiousCircularView'
 import { GeneiousLinearView } from './GeneiousLinearView'
 import { getMessages, setUiLocale } from './i18n'
-import { formatBpNumber, getRangeSpan } from './mapGeometry'
+import { formatBpNumber, getRangeSpan, resolveDirection } from './mapGeometry'
 import {
   formatFeatureDirection,
   getFeatureVisualStyle,
-  normalizeAnnotationList,
   type FeatureLike,
 } from './palette'
 import {
@@ -32,6 +39,7 @@ type SequenceDataRecord = {
   circular?: boolean
   features?: FeatureLike[] | Record<string, FeatureLike>
   primers?: FeatureLike[] | Record<string, FeatureLike>
+  [key: string]: unknown
 }
 
 type ParsedRecord = {
@@ -69,7 +77,10 @@ const featureModal = document.querySelector<HTMLElement>('#feature-modal')!
 const status = document.querySelector<HTMLElement>('#status')!
 
 let editor: ReturnType<typeof createVectorEditor> | undefined
+let docSession: EditorSession<EditorContent> | undefined
+let currentContent: EditorContent | undefined
 let records: ParsedRecord[] = []
+let activeRecordIndex = 0
 let warnings: string[] = []
 let documentRevision = 0
 
@@ -82,6 +93,7 @@ let featureSearchQuery = ''
 let activeTypeFilter: string | null = null
 let currentSelection: { start: number; end: number } = { start: -1, end: -1 }
 let inspectedFeatureId: string | null = null
+let editingFeatureId: string | null = null
 
 const layerVisibility: LayerState = {
   cutsites: false,
@@ -526,6 +538,12 @@ function renderFeaturesPopover() {
         editor?.updateEditor({ selectionLayer: selection, caretPosition: -1 })
         updateSelectionMetrics(selection)
       })
+      mainBtn.addEventListener('dblclick', (e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        closePopovers()
+        openFeatureEditor(feature)
+      })
 
       const infoBtn = el('button', 'feat-info-btn', 'i')
       infoBtn.type = 'button'
@@ -550,8 +568,9 @@ function renderFeaturesPopover() {
   }
 }
 
-function closeFeatureInspector() {
+function closeFeatureModal() {
   inspectedFeatureId = null
+  editingFeatureId = null
   featureModalBackdrop.hidden = true
   featureModal.replaceChildren()
 }
@@ -591,7 +610,7 @@ function renderFeatureInspector(feature: StableFeature) {
   closeBtn.type = 'button'
   closeBtn.title = m.closeLabel
   closeBtn.setAttribute('aria-label', m.closeLabel)
-  closeBtn.addEventListener('click', () => closeFeatureInspector())
+  closeBtn.addEventListener('click', () => closeFeatureModal())
 
   modalHead.append(titleWrap, closeBtn)
   featureModal.append(modalHead)
@@ -618,6 +637,13 @@ function renderFeatureInspector(feature: StableFeature) {
   featureModal.append(metricsGrid)
 
   const actions = el('div', 'modal-actions')
+  const editBtn = el('button', 'modal-btn modal-btn-primary', m.editFeatureBtn)
+  editBtn.type = 'button'
+  editBtn.addEventListener('click', () => {
+    openFeatureEditor(feature)
+  })
+  actions.append(editBtn)
+
   const bindCopyBtn = (label: string, textToCopy: string) => {
     const btn = el('button', 'modal-btn', label)
     btn.type = 'button'
@@ -693,14 +719,323 @@ function renderFeatureInspector(feature: StableFeature) {
 }
 
 function openFeatureInspector(feature: StableFeature) {
+  editingFeatureId = null
   inspectedFeatureId = feature.id
   renderFeatureInspector(feature)
   featureModalBackdrop.hidden = false
 }
 
+function openFeatureEditor(feature: StableFeature) {
+  if (!activeRecordData || !currentContent) return
+  closePopovers()
+  inspectedFeatureId = null
+  editingFeatureId = feature.id
+
+  const m = getMessages()
+  const seqLen = getRecordSeqLen(activeRecordData)
+  const circular = Boolean(activeRecordData.circular)
+  const isReadOnly = !docSession || docSession.readOnly
+  const style = getFeatureVisualStyle(feature)
+
+  const initialDir = resolveDirection(feature)
+  const initialNoteRaw = Array.isArray(feature.notes?.note)
+    ? feature.notes.note.map((v) => String(v ?? '').trim()).filter(Boolean).join('\n')
+    : feature.notes?.note != null
+      ? String(feature.notes.note)
+      : ''
+
+  let colorTouched = Boolean(feature.color)
+  let selectedColor = style.fill
+
+  featureModal.replaceChildren()
+
+  const modalHead = el('div', 'modal-head')
+  const titleWrap = el('div', 'modal-title-wrap')
+  const headSwatch = el('span', 'modal-swatch')
+  headSwatch.style.backgroundColor = selectedColor
+  headSwatch.style.borderColor = style.stroke
+  const titleEl = el('h2', 'modal-title', m.editModalTitle)
+  titleEl.id = 'feature-modal-title'
+  titleWrap.append(headSwatch, titleEl)
+  if (feature.type) {
+    titleWrap.append(el('span', 'modal-type-badge', feature.type))
+  }
+
+  const closeBtn = el('button', 'modal-close-btn', '×')
+  closeBtn.type = 'button'
+  closeBtn.title = m.closeLabel
+  closeBtn.setAttribute('aria-label', m.closeLabel)
+  closeBtn.addEventListener('click', () => closeFeatureModal())
+  modalHead.append(titleWrap, closeBtn)
+  featureModal.append(modalHead)
+
+  const form = el('form', 'edit-form')
+  form.noValidate = true
+
+  if (isReadOnly) {
+    form.append(el('div', 'edit-readonly-banner', m.readOnlyEditNotice))
+  }
+
+  const makeField = (labelText: string, control: HTMLElement) => {
+    const wrap = el('label', 'edit-field')
+    wrap.append(el('span', 'edit-field-label', labelText), control)
+    return wrap
+  }
+
+  const nameInput = el('input', 'edit-input')
+  nameInput.type = 'text'
+  nameInput.value = feature.name || ''
+  nameInput.disabled = isReadOnly
+
+  const typeDatalistId = 'feature-type-datalist'
+  const typeInput = el('input', 'edit-input')
+  typeInput.type = 'text'
+  typeInput.setAttribute('list', typeDatalistId)
+  typeInput.value = feature.type || 'misc_feature'
+  typeInput.disabled = isReadOnly
+
+  const typeDatalist = el('datalist')
+  typeDatalist.id = typeDatalistId
+  const typeChoices = [
+    ...new Set([
+      ...COMMON_FEATURE_TYPES,
+      ...(allFeatures.map((f) => f.type).filter(Boolean) as string[]),
+    ]),
+  ]
+  for (const t of typeChoices) {
+    const opt = document.createElement('option')
+    opt.value = t
+    typeDatalist.append(opt)
+  }
+
+  const row1 = el('div', 'edit-grid-2')
+  const typeFieldWrap = makeField(m.fieldType, typeInput)
+  typeFieldWrap.append(typeDatalist)
+  row1.append(makeField(m.fieldName, nameInput), typeFieldWrap)
+  form.append(row1)
+
+  const startInput = el('input', 'edit-input')
+  startInput.type = 'number'
+  startInput.min = '1'
+  startInput.max = String(seqLen)
+  startInput.step = '1'
+  startInput.value = String(feature.start + 1)
+  startInput.disabled = isReadOnly
+
+  const endInput = el('input', 'edit-input')
+  endInput.type = 'number'
+  endInput.min = '1'
+  endInput.max = String(seqLen)
+  endInput.step = '1'
+  endInput.value = String(feature.end + 1)
+  endInput.disabled = isReadOnly
+
+  const row2 = el('div', 'edit-grid-2')
+  row2.append(makeField(m.fieldStart, startInput), makeField(m.fieldEnd, endInput))
+  form.append(row2)
+
+  const dirSelect = el('select', 'edit-select')
+  dirSelect.append(
+    new Option(m.directionForward, '1'),
+    new Option(m.directionReverse, '-1'),
+    new Option(m.directionNone, '0'),
+  )
+  dirSelect.value = String(initialDir)
+  dirSelect.disabled = isReadOnly
+  form.append(makeField(m.fieldDirection, dirSelect))
+
+  const colorRow = el('div', 'edit-color-row')
+  const colorInput = el('input', 'edit-color-picker')
+  colorInput.type = 'color'
+  colorInput.value = /^#[0-9a-fA-F]{6}$/.test(selectedColor) ? selectedColor : '#38bdf8'
+  colorInput.disabled = isReadOnly
+
+  const colorHexLabel = el('span', 'edit-color-hex', colorInput.value.toLowerCase())
+  const swatchButtons: HTMLButtonElement[] = []
+
+  const syncSelectedColor = (nextHex: string) => {
+    selectedColor = nextHex.toLowerCase()
+    colorTouched = true
+    colorInput.value = selectedColor
+    colorHexLabel.textContent = selectedColor
+    headSwatch.style.backgroundColor = selectedColor
+    for (const btn of swatchButtons) {
+      btn.classList.toggle('is-active', btn.dataset.color === selectedColor)
+    }
+  }
+
+  colorInput.addEventListener('input', () => syncSelectedColor(colorInput.value))
+
+  const swatchesWrap = el('div', 'edit-color-swatches')
+  for (const preset of FEATURE_COLOR_PRESETS) {
+    const sw = el('button', 'edit-color-swatch')
+    sw.type = 'button'
+    sw.dataset.color = preset.toLowerCase()
+    sw.style.backgroundColor = preset
+    sw.title = preset
+    sw.setAttribute('aria-label', preset)
+    sw.disabled = isReadOnly
+    if (preset.toLowerCase() === colorInput.value.toLowerCase()) {
+      sw.classList.add('is-active')
+    }
+    sw.addEventListener('click', () => syncSelectedColor(preset))
+    swatchButtons.push(sw)
+    swatchesWrap.append(sw)
+  }
+  colorRow.append(colorInput, colorHexLabel, swatchesWrap)
+  const colorField = el('div', 'edit-field')
+  colorField.append(el('span', 'edit-field-label', m.fieldColor), colorRow)
+  form.append(colorField)
+
+  const noteInput = el('textarea', 'edit-textarea')
+  noteInput.rows = 2
+  noteInput.placeholder = m.fieldNotePlaceholder
+  noteInput.value = initialNoteRaw
+  noteInput.disabled = isReadOnly
+  form.append(makeField(m.fieldNote, noteInput))
+
+  const errorBox = el('div', 'edit-error')
+  errorBox.hidden = true
+  form.append(errorBox)
+
+  const footer = el('div', 'edit-footer')
+  const cancelBtn = el('button', 'modal-btn', m.cancelBtn)
+  cancelBtn.type = 'button'
+  cancelBtn.addEventListener('click', () => closeFeatureModal())
+
+  const saveBtn = el('button', 'modal-btn modal-btn-primary', m.saveBtn)
+  saveBtn.type = 'submit'
+  saveBtn.disabled = isReadOnly
+
+  footer.append(cancelBtn, saveBtn)
+  form.append(footer)
+
+  const showError = (msg: string) => {
+    errorBox.textContent = msg
+    errorBox.hidden = false
+  }
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
+    if (isReadOnly || !activeRecordData || !currentContent) return
+
+    const nextName = nameInput.value.trim()
+    if (!nextName) {
+      showError(m.errNameRequired)
+      nameInput.focus()
+      return
+    }
+    const nextType = typeInput.value.trim()
+    if (!nextType) {
+      showError(m.errTypeRequired)
+      typeInput.focus()
+      return
+    }
+    const start1 = Number(startInput.value)
+    const end1 = Number(endInput.value)
+    if (
+      !Number.isInteger(start1) ||
+      !Number.isInteger(end1) ||
+      start1 < 1 ||
+      end1 < 1 ||
+      start1 > seqLen ||
+      end1 > seqLen ||
+      (!circular && start1 > end1)
+    ) {
+      showError(m.errRangeInvalid(formatBpNumber(seqLen), circular))
+      startInput.focus()
+      return
+    }
+
+    const dirVal = Number(dirSelect.value)
+    const direction: 1 | -1 | 0 = dirVal === -1 ? -1 : dirVal === 0 ? 0 : 1
+    const patch: FeatureEditPatch = {
+      name: nextName,
+      type: nextType,
+      start: start1 - 1,
+      end: end1 - 1,
+      direction,
+      ...(colorTouched ? { color: selectedColor } : {}),
+      ...(noteInput.value.trim() !== initialNoteRaw.trim() ? { note: noteInput.value } : {}),
+    }
+
+    const featureIndex = allFeatures.findIndex((f) => f.id === feature.id)
+    if (featureIndex < 0) {
+      showError(m.saveFailedNotice)
+      return
+    }
+
+    const updatedFeature: StableFeature = {
+      ...applyFeaturePatch(feature, patch),
+      id: feature.id,
+    }
+    const nextFeatures = allFeatures.map((f, idx) => (idx === featureIndex ? updatedFeature : f))
+
+    let nextContent: EditorContent
+    try {
+      if (currentContent.kind === 'text') {
+        const nextRecordsData = records
+          .map((rec, idx) => {
+            if (!rec.parsedSequence) return null
+            return idx === activeRecordIndex
+              ? { ...rec.parsedSequence, features: nextFeatures }
+              : rec.parsedSequence
+          })
+          .filter((rec): rec is SequenceDataRecord => Boolean(rec))
+
+        nextContent = {
+          kind: 'text',
+          text: serializeGenbankRecords(nextRecordsData, currentContent.text),
+        }
+      } else {
+        nextContent = {
+          kind: 'bytes',
+          bytes: patchSnapGeneFeaturePacket(
+            currentContent.bytes,
+            featureIndex,
+            patch,
+            seqLen,
+            circular,
+          ),
+        }
+      }
+    } catch {
+      showError(m.saveFailedNotice)
+      return
+    }
+
+    allFeatures = nextFeatures
+    activeRecordData = {
+      ...activeRecordData,
+      features: nextFeatures,
+    }
+    if (records[activeRecordIndex]?.parsedSequence) {
+      records[activeRecordIndex] = {
+        ...records[activeRecordIndex],
+        parsedSequence: activeRecordData,
+      }
+    }
+    currentContent = nextContent
+    docSession?.change(nextContent)
+
+    closeFeatureModal()
+    syncVisibleFeatures()
+    const selection = { start: updatedFeature.start, end: updatedFeature.end }
+    editor?.updateEditor({ selectionLayer: selection, caretPosition: -1 })
+    updateSelectionMetrics(selection)
+  })
+
+  featureModal.append(form)
+  featureModalBackdrop.hidden = false
+  if (!isReadOnly) {
+    nameInput.focus()
+    nameInput.select()
+  }
+}
+
 function closeEditor() {
   closePopovers()
-  closeFeatureInspector()
+  closeFeatureModal()
   editor?.close()
   editor = undefined
   activeRecordData = undefined
@@ -716,6 +1051,7 @@ function closeEditor() {
 
 function showRecord(index: number) {
   closeEditor()
+  activeRecordIndex = index
   const record = records[index]
   const rawSequenceData = record?.parsedSequence
   if (!record?.success || !rawSequenceData?.sequence) return
@@ -769,6 +1105,23 @@ function showRecord(index: number) {
     }) => {
       updateSelectionMetrics(selectionLayer)
     },
+    doubleClickOverrides: {
+      featureDoubleClicked: ({
+        annotation,
+        event,
+      }: {
+        annotation?: FeatureLike
+        event?: Event
+      }) => {
+        event?.preventDefault?.()
+        event?.stopPropagation?.()
+        const target = findCanonicalFeature(annotation)
+        if (target) {
+          openFeatureEditor(target)
+        }
+        return true
+      },
+    },
     rightClickOverrides: {
       featureRightClicked: (
         items: unknown[],
@@ -781,6 +1134,10 @@ function showRecord(index: number) {
         const displayName = target.name || target.type || msg.untitledSequence
         const hiddenCount = getHiddenCount()
         const customItems: unknown[] = [
+          {
+            text: msg.ctxEditFeature(displayName),
+            onClick: () => openFeatureEditor(target),
+          },
           {
             text: msg.ctxHideFeature(displayName),
             onClick: () => hideSingleFeature(target),
@@ -853,6 +1210,7 @@ async function renderDocument(content: EditorContent) {
   const revision = ++documentRevision
   const format = content.kind === 'bytes' ? 'SnapGene' : 'GenBank'
   const m = getMessages()
+  currentContent = content
   closeEditor()
   records = []
   warnings = []
@@ -973,7 +1331,7 @@ function wireHeaderInteractions() {
 
   featureModalBackdrop.addEventListener('click', (e) => {
     if (e.target === featureModalBackdrop) {
-      closeFeatureInspector()
+      closeFeatureModal()
     }
   })
 
@@ -987,7 +1345,7 @@ function wireHeaderInteractions() {
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return
     if (!featureModalBackdrop.hidden) {
-      closeFeatureInspector()
+      closeFeatureModal()
       return
     }
     if (!layersPopover.hidden || !featuresPopover.hidden) {
@@ -1009,8 +1367,9 @@ async function start() {
   }
   const doc = await host.document.session<EditorContent>({
     decode: (content) => content,
-    encode: () => { throw new Error('The plasmid viewer is read-only') },
+    encode: (content) => content,
   })
+  docSession = doc
   setUiLocale(host.locale)
   applyStaticTranslations()
   const theme = host.on('theme', () => enforceLightTheme())
@@ -1020,6 +1379,7 @@ async function start() {
   void renderDocument(doc.value)
   window.addEventListener('pagehide', () => {
     documentRevision++
+    docSession = undefined
     replacement.dispose()
     theme.dispose()
     doc.dispose()

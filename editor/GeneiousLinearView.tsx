@@ -38,6 +38,7 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
     selectionLayerUpdate,
     featureClicked,
     featureRightClicked,
+    featureDoubleClicked,
     primerClicked,
     primerRightClicked,
     backgroundRightClicked,
@@ -659,6 +660,12 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
                     : featureRightClicked
                   handler?.({ event: e, annotation: item.feature })
                 }}
+                onDoubleClick={(e) => {
+                  if (isPrimer) return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  featureDoubleClicked?.({ event: e, annotation: item.feature })
+                }}
               >
                 <path
                   d={pathD}
@@ -713,6 +720,12 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
                     : featureRightClicked
                   handler?.({ event: e, annotation: c.item.feature })
                 }}
+                onDoubleClick={(e) => {
+                  if (isPrimer) return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  featureDoubleClicked?.({ event: e, annotation: c.item.feature })
+                }}
               >
                 <line
                   x1={c.anchorX}
@@ -757,6 +770,9 @@ function GeneiousLinearViewInner(props: GeneiousMapProps) {
               <span>{`${formatBpNumber(hoveredItem.span)} bp`}</span>
               <span>{formatFeatureDirection(hoveredItem.feature)}</span>
             </div>
+            {!primerSet.has(hoveredItem.feature) && (
+              <div className="gp-tooltip-hint">{m.dblClickEditHint}</div>
+            )}
           </div>
         </div>
       )}

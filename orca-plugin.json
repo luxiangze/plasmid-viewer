@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "plasmid-viewer",
   "name": "Plasmid Viewer",
-  "version": "0.2.0",
-  "description": "Read-only GenBank (.gb, .gbk) and SnapGene (.dna) plasmid viewer with synchronized sequence & circular/linear maps, feature filtering, qualifiers inspector, unique restriction sites, and live GC%/Tm metrics.",
+  "version": "0.2.1",
+  "description": "View and annotate GenBank (.gb, .gbk) and SnapGene (.dna) plasmid maps with synchronized sequence & circular/linear views, double-click feature editing, feature filtering, qualifiers inspector, unique restriction sites, and live GC%/Tm metrics.",
   "author": {
     "name": "luxiangze",
     "url": "https://github.com/luxiangze"

@@ -65,6 +65,7 @@ export interface GeneiousMapProps {
   height?: number
   featureClicked?: (payload: { event: React.MouseEvent; annotation: FeatureLike }) => void
   featureRightClicked?: (payload: { event: React.MouseEvent; annotation: FeatureLike }) => void
+  featureDoubleClicked?: (payload: { event: React.MouseEvent; annotation: FeatureLike }) => void
   primerClicked?: (payload: { event: React.MouseEvent; annotation: FeatureLike }) => void
   primerRightClicked?: (payload: { event: React.MouseEvent; annotation: FeatureLike }) => void
   backgroundRightClicked?: (payload: {
@@ -128,6 +129,7 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
     selectionLayerUpdate,
     featureClicked,
     featureRightClicked,
+    featureDoubleClicked,
     primerClicked,
     primerRightClicked,
     backgroundRightClicked,
@@ -861,6 +863,12 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
                         : featureRightClicked
                       handler?.({ event: e, annotation: item.feature })
                     }}
+                    onDoubleClick={(e) => {
+                      if (isPrimer) return
+                      e.preventDefault()
+                      e.stopPropagation()
+                      featureDoubleClicked?.({ event: e, annotation: item.feature })
+                    }}
                   >
                     <path
                       d={pathD}
@@ -962,6 +970,12 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
                         ? (primerRightClicked ?? featureRightClicked)
                         : featureRightClicked
                       handler?.({ event: e, annotation: c.item.feature })
+                    }}
+                    onDoubleClick={(e) => {
+                      if (isPrimer) return
+                      e.preventDefault()
+                      e.stopPropagation()
+                      featureDoubleClicked?.({ event: e, annotation: c.item.feature })
                     }}
                   >
                     <text
@@ -1271,6 +1285,12 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
                         : featureRightClicked
                       handler?.({ event: e, annotation: item.feature })
                     }}
+                    onDoubleClick={(e) => {
+                      if (isPrimer) return
+                      e.preventDefault()
+                      e.stopPropagation()
+                      featureDoubleClicked?.({ event: e, annotation: item.feature })
+                    }}
                   >
                     <path
                       d={pathD}
@@ -1323,6 +1343,12 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
                         ? (primerRightClicked ?? featureRightClicked)
                         : featureRightClicked
                       handler?.({ event: e, annotation: c.item.feature })
+                    }}
+                    onDoubleClick={(e) => {
+                      if (isPrimer) return
+                      e.preventDefault()
+                      e.stopPropagation()
+                      featureDoubleClicked?.({ event: e, annotation: c.item.feature })
                     }}
                   >
                     <text
@@ -1399,6 +1425,9 @@ function GeneiousCircularViewInner(props: GeneiousMapProps) {
               <span>{`${formatBpNumber(hoveredItem.span)} bp`}</span>
               <span>{formatFeatureDirection(hoveredItem.feature)}</span>
             </div>
+            {!primerSet.has(hoveredItem.feature) && (
+              <div className="gp-tooltip-hint">{m.dblClickEditHint}</div>
+            )}
           </div>
         </div>
       )}
